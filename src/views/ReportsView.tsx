@@ -69,8 +69,16 @@ export function ReportsView() {
     for (const tx of transactions) {
       if (tx.type !== 'expense') continue;
       if (invoicePaymentTxIds.has(tx.id)) continue;
-      if (!tx.date.startsWith(selectedMonth)) continue;
-      const d = Number(tx.date.slice(8, 10));
+      if (getEffectiveMonth(tx) !== selectedMonth) continue;
+      const txMonth = tx.date.slice(0, 7);
+      let d: number;
+      if (txMonth < selectedMonth) {
+        d = 1;
+      } else if (txMonth > selectedMonth) {
+        d = days;
+      } else {
+        d = Math.min(days, Math.max(1, Number(tx.date.slice(8, 10)) || 1));
+      }
       byDay.set(d, roundMoney((byDay.get(d) ?? 0) + tx.amount));
     }
     let cumulative = 0;

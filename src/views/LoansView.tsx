@@ -232,6 +232,7 @@ export function LoansView() {
       return;
     }
 
+    const cleanTotal = Math.max(1, Math.min(480, Math.round(totalInstallments)));
     setSaving(true);
     try {
       const id = await saveLoan(
@@ -243,8 +244,8 @@ export function LoansView() {
           principalAmount: roundMoney(principal),
           monthlyInterestRate: Number.isFinite(rate) && rate >= 0 ? rate : 0,
           installmentAmount: roundMoney(instAmount),
-          totalInstallments: Math.max(1, Math.min(480, Math.round(totalInstallments))),
-          paidInstallments: Math.max(0, Math.min(totalInstallments, Math.round(paidInstallments))),
+          totalInstallments: cleanTotal,
+          paidInstallments: Math.max(0, Math.min(cleanTotal, Math.round(paidInstallments))),
           firstDueDate,
           defaultAccountId,
           color,
@@ -311,7 +312,10 @@ export function LoansView() {
     if (!user || !activeLoan || activeLoan.paidInstallments <= 0) return;
     try {
       await undoLastLoanPayment(user.uid, activeLoan);
-      notify('Última parcela reaberta.');
+      notify(
+        'Última parcela reaberta. Se ela foi lançada no extrato, remova o lançamento manualmente.',
+        'info',
+      );
     } catch (err) {
       notify(formatUserFriendlyFirestoreError(err), 'error');
     }

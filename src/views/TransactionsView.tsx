@@ -408,6 +408,16 @@ export function TransactionsView({ onEdit, onNew }: TransactionsViewProps) {
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+                        {tx.installmentGroupId && tx.installmentTotal > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteGroup(tx.installmentGroupId)}
+                            title="Excluir todas as parcelas"
+                            className="px-2 py-1 text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                          >
+                            Série
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   CheckCircle2,
   CreditCard as CreditCardIcon,
   Pencil,
@@ -95,6 +96,14 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
   const invoiceTotal = activeCard ? getCardInvoiceTotal(activeCard.id, selectedMonth) : 0;
   const usedLimit = activeCard ? getCardUsedLimit(activeCard.id) : 0;
   const payment = activeCard ? getCardInvoicePayment(activeCard.id, selectedMonth) : undefined;
+  const hasUnpaidAfterPayment = Boolean(
+    payment &&
+      (invoiceTxs.some((t) => t.status === 'pending') ||
+        invoiceTotal > roundMoney(payment.amount + 0.01)),
+  );
+  const extraDueAfterPayment = payment
+    ? roundMoney(Math.max(0, invoiceTotal - payment.amount))
+    : 0;
 
   const openCreate = () => {
     setEditing(null);
@@ -383,18 +392,31 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
                   {payment ? (
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                        <CheckCircle2 className="w-4 h-4" />
-                        Fatura paga em {formatDateBR(payment.paidDate)}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {hasUnpaidAfterPayment ? (
+                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-400">
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          <span>
+                            Pago {formatCurrency(payment.amount, currency, hideBalances)} em{' '}
+                            {formatDateBR(payment.paidDate)}
+                            {extraDueAfterPayment > 0.01
+                              ? ` · diferença ${formatCurrency(extraDueAfterPayment, currency, hideBalances)}`
+                              : ' · há lançamentos pendentes'}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          Fatura paga em {formatDateBR(payment.paidDate)}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={handleUndoPayment}
                         className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-rose-600 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        Estornar
+                        {hasUnpaidAfterPayment ? 'Estornar e atualizar pagamento' : 'Estornar'}
                       </button>
                     </div>
                   ) : (

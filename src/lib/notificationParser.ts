@@ -116,10 +116,12 @@ function isValidCalendarDate(y: number, m: number, d: number): boolean {
 }
 
 function extractAmount(text: string): number | null {
-  // Prefer explicit BRL/currency prefixes
+  // Prefer explicit BRL/currency prefixes (supports BR 1.250,50 and US 1,250.50)
+  const numPattern =
+    '\\d{1,3}(?:\\.\\d{3})+,\\d{2}|\\d{1,3}(?:,\\d{3})+\\.\\d{2}|\\d{1,3}(?:\\.\\d{3})+(?!\\d)|\\d+,\\d{2}|\\d+\\.\\d{1,2}|\\d+';
   const patterns = [
-    /(?:R\$|BRL|US\$|€)\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:\.\d{3})+(?!\d)|\d+,\d{2}|\d+\.\d{1,2}|\d+)/i,
-    /valor\s+(?:de\s+)?(?:R\$)?\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:\.\d{3})+(?!\d)|\d+,\d{2}|\d+\.\d{1,2})/i,
+    new RegExp(`(?:R\\$|BRL|US\\$|€)\\s*(${numPattern})`, 'i'),
+    new RegExp(`valor\\s+(?:de\\s+)?(?:R\\$)?\\s*(${numPattern})`, 'i'),
     /(\d{1,3}(?:\.\d{3})*,\d{2})/,
   ];
   for (const re of patterns) {
@@ -128,7 +130,11 @@ function extractAmount(text: string): number | null {
       const raw = match[1];
       let val: number;
       if (raw.includes(',') && raw.includes('.')) {
-        val = Number(raw.replace(/\./g, '').replace(',', '.'));
+        if (raw.lastIndexOf(',') > raw.lastIndexOf('.')) {
+          val = Number(raw.replace(/\./g, '').replace(',', '.'));
+        } else {
+          val = Number(raw.replace(/,/g, ''));
+        }
       } else if (raw.includes(',')) {
         val = Number(raw.replace(',', '.'));
       } else if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) {
@@ -278,9 +284,16 @@ function matchCardOrAccount(
   const activeCards = cards.filter((c) => !c.archived);
   const activeAccounts = accounts.filter((a) => !a.archived);
 
-  // 1. Detect explicit card mention (credit card purchase)
+  // 1. Detect explicit card mention (credit card purchase; exclude explicit debit/pix)
+  const isDebitOrPix =
+    norm.includes('no debito') ||
+    norm.includes('debito em conta') ||
+    norm.includes('pix enviado') ||
+    norm.includes('pix recebido') ||
+    (norm.includes('pix') && !norm.includes('credito'));
   const isCreditCardText =
     type === 'expense' &&
+    !isDebitOrPix &&
     (norm.includes('credito') ||
       norm.includes('cartao') ||
       norm.includes('compra aprovada') ||

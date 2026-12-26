@@ -62,6 +62,7 @@ export function OverviewView({
     totalProjectedBalance,
     invoicePaymentTxIds,
     getMonthCategoryTotals,
+    getCardInvoiceTransactions,
     getCardInvoiceTotal,
     getCardUsedLimit,
     getCardInvoicePayment,
@@ -569,8 +570,15 @@ export function OverviewView({
             <div className="space-y-4">
               {activeCards.slice(0, 3).map((card) => {
                 const invTotal = getCardInvoiceTotal(card.id, selectedMonth);
+                const invTxs = getCardInvoiceTransactions(card.id, selectedMonth);
                 const used = getCardUsedLimit(card.id);
-                const paid = Boolean(getCardInvoicePayment(card.id, selectedMonth));
+                const payment = getCardInvoicePayment(card.id, selectedMonth);
+                const paid = Boolean(
+                  payment &&
+                    !invTxs.some((t) => t.status === 'pending') &&
+                    invTotal <= roundMoney(payment.amount + 0.01),
+                );
+                const hasExtra = Boolean(payment && !paid);
                 const pct = card.limitAmount > 0 ? Math.min(100, Math.round((used / card.limitAmount) * 100)) : 0;
                 return (
                   <button
@@ -588,7 +596,12 @@ export function OverviewView({
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                      {paid ? 'Fatura paga' : `Vence dia ${card.dueDay}`} · {pct}% do limite em aberto
+                      {paid
+                        ? 'Fatura paga'
+                        : hasExtra
+                          ? 'Novos lançamentos na fatura'
+                          : `Vence dia ${card.dueDay}`}{' '}
+                      · {pct}% do limite em aberto
                     </p>
                     <div className="mt-2 h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div

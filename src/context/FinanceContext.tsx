@@ -20,7 +20,6 @@ import {
   formatAuthErrorMessage,
   formatUserFriendlyFirestoreError,
   googleProvider,
-  handleFirestoreError,
   OperationType,
 } from '../lib/firebase';
 import {
@@ -245,11 +244,11 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     if (!authReady || !uid) return;
     setDataLoading(true);
 
-    let settledCount = 0;
+    const settled = new Set<string>();
     const totalListeners = 10;
-    const markSettled = () => {
-      settledCount += 1;
-      if (settledCount >= totalListeners) {
+    const markSettled = (name: string) => {
+      settled.add(name);
+      if (settled.size >= totalListeners) {
         setDataLoading(false);
       }
     };
@@ -268,11 +267,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         (snap) => {
           const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) })) as T[];
           setter(items);
-          markSettled();
+          markSettled(subName);
         },
         (error) => {
-          markSettled();
-          handleFirestoreError(error, OperationType.LIST, colPath);
+          markSettled(subName);
+          console.error(`Firestore listener error (${OperationType.LIST} ${colPath}):`, error);
+          notify(formatUserFriendlyFirestoreError(error), 'error');
         },
       );
       unsubs.push(unsub);
@@ -292,7 +292,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, uid]);
+  }, [authReady, uid, notify]);
 
   // Register Service Worker & listen for notification-click navigation messages
   useEffect(() => {

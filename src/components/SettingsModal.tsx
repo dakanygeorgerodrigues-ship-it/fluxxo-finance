@@ -1,5 +1,5 @@
 import { AlertTriangle, Moon, Palette, RotateCcw, Sun, Trash2, User } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
 import { Modal } from './Modal';
@@ -38,14 +38,18 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState('');
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
-    if (!open) return;
-    setDisplayName(profile?.displayName || user?.displayName || '');
-    setBirthDate(profile?.birthDate || '');
-    setProfileError('');
-    setConfirmingReset(false);
-    setResetPhrase('');
-    setResetError('');
+    if (open && !wasOpenRef.current) {
+      setDisplayName(profile?.displayName || user?.displayName || '');
+      setBirthDate(profile?.birthDate || '');
+      setProfileError('');
+      setConfirmingReset(false);
+      setResetPhrase('');
+      setResetError('');
+    }
+    wasOpenRef.current = open;
   }, [open, profile, user]);
 
   const handleSaveProfile = async (e: FormEvent) => {

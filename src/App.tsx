@@ -467,6 +467,9 @@ function DashboardShell() {
   // Keyboard shortcut: press "N" outside inputs to create a new transaction
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (txModalOpen || settingsOpen || document.querySelector('[role="dialog"]')) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (!target) return;
       const tag = target.tagName.toLowerCase();
@@ -480,7 +483,7 @@ function DashboardShell() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openNewTransaction]);
+  }, [openNewTransaction, txModalOpen, settingsOpen]);
 
   if (!authReady) {
     return (

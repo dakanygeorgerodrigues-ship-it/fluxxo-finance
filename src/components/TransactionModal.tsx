@@ -317,7 +317,7 @@ export function TransactionModal({
           subcategory: type === 'transfer' || useSplits ? '' : subcategory,
           splits: preparedSplits,
           tags,
-          recurrence,
+          recurrence: installments > 1 ? 'none' : recurrence,
           installments,
           repeatMonths,
           notes,
@@ -792,7 +792,11 @@ export function TransactionModal({
                 min={1}
                 max={60}
                 value={installments}
-                onChange={(e) => setInstallments(Math.max(1, Math.min(60, Math.round(Number(e.target.value) || 1))))}
+                onChange={(e) => {
+                  const next = Math.max(1, Math.min(60, Math.round(Number(e.target.value) || 1)));
+                  setInstallments(next);
+                  if (next > 1) setRecurrence('none');
+                }}
                 className={`${inputCls} tabular-nums`}
               />
               {isEditingSeries && editing && installments === editing.installmentTotal && (

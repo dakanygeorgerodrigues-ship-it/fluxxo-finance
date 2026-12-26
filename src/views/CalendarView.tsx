@@ -27,6 +27,7 @@ export function CalendarView({ onNewTransaction, onEditTransaction }: CalendarVi
     transactions,
     cards,
     invoicePaymentTxIds,
+    getCardInvoiceTransactions,
     getCardInvoiceTotal,
     getCardInvoicePayment,
   } = useFinance();
@@ -75,14 +76,29 @@ export function CalendarView({ onNewTransaction, onEditTransaction }: CalendarVi
       const key = `${selectedMonth}-${String(clampedDay).padStart(2, '0')}`;
       const bucket = map.get(key);
       if (bucket) {
-        const paid = Boolean(getCardInvoicePayment(card.id, selectedMonth));
+        const payment = getCardInvoicePayment(card.id, selectedMonth);
+        const invTxs = getCardInvoiceTransactions(card.id, selectedMonth);
+        const paid = Boolean(
+          payment &&
+            !invTxs.some((t) => t.status === 'pending') &&
+            invTotal <= roundMoney(payment.amount + 0.01),
+        );
         bucket.dueCards.push({ id: card.id, name: card.name, amount: invTotal, paid });
         bucket.expense = roundMoney(bucket.expense + invTotal);
       }
     }
 
     return map;
-  }, [transactions, cards, selectedMonth, daysInMonth, invoicePaymentTxIds, getCardInvoiceTotal, getCardInvoicePayment]);
+  }, [
+    transactions,
+    cards,
+    selectedMonth,
+    daysInMonth,
+    invoicePaymentTxIds,
+    getCardInvoiceTransactions,
+    getCardInvoiceTotal,
+    getCardInvoicePayment,
+  ]);
 
   const activeDayKey = selectedDay.startsWith(selectedMonth) ? selectedDay : `${selectedMonth}-01`;
   const activeDayData = dayMap.get(activeDayKey) ?? {

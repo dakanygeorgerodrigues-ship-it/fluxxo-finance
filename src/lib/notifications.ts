@@ -185,25 +185,38 @@ export function computeDueAlerts(params: {
     }
   }
 
-  // 2. Unpaid Credit Card Invoices
+  // 2. Unpaid (or partially paid with new charges) Credit Card Invoices
   if (settings.alertCards) {
     const activeCards = cards.filter((c) => !c.archived);
     const monthsToCheck = new Set<string>([currentMonth]);
     const [cy, cm] = currentMonth.split('-').map(Number);
+    const prevDate = new Date(cy, cm - 2, 1);
     const nextDate = new Date(cy, cm, 1);
+    monthsToCheck.add(`${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`);
     monthsToCheck.add(`${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`);
 
     for (const card of activeCards) {
       for (const monthKey of monthsToCheck) {
-        const paid = invoicePayments.some((p) => p.cardId === card.id && p.month === monthKey);
-        if (paid) continue;
-
+        const payment = invoicePayments.find((p) => p.cardId === card.id && p.month === monthKey);
+        const invTxs = transactions.filter(
+          (t) => t.cardId === card.id && (t.invoiceMonth || t.date.slice(0, 7)) === monthKey,
+        );
         const invTotal = roundMoney(
-          transactions
-            .filter((t) => t.cardId === card.id && (t.invoiceMonth || t.date.slice(0, 7)) === monthKey)
-            .reduce((acc, t) => acc + (t.type === 'income' ? -t.amount : t.amount), 0),
+          Math.max(
+            0,
+            invTxs.reduce((acc, t) => acc + (t.type === 'income' ? -t.amount : t.amount), 0),
+          ),
         );
         if (invTotal <= 0) continue;
+
+        const hasPendingAfterPayment = Boolean(
+          payment && (invTxs.some((t) => t.status === 'pending') || invTotal > roundMoney(payment.amount + 0.01)),
+        );
+        if (payment && !hasPendingAfterPayment) continue;
+
+        const remainingAmount = hasPendingAfterPayment
+          ? roundMoney(Math.max(0.01, invTotal - (payment?.amount ?? 0)))
+          : invTotal;
 
         const dueDate = buildMonthDueDate(monthKey, card.dueDay);
         const days = diffDaysFromToday(dueDate, today);
@@ -212,13 +225,14 @@ export function computeDueAlerts(params: {
             id: `card_${card.id}_${monthKey}`,
             kind: 'card',
             title: `Fatura ${card.name}`,
-            subtitle:
-              days < 0
+            subtitle: hasPendingAfterPayment
+              ? 'Novos lançamentos após pagamento'
+              : days < 0
                 ? `Fatura vencida há ${Math.abs(days)}d`
                 : days === 0
                   ? 'Fatura vence hoje'
                   : `Fatura vence em ${days} dia${days > 1 ? 's' : ''}`,
-            amount: invTotal,
+            amount: remainingAmount,
             dueDate,
             daysUntilDue: days,
             targetView: 'cards',
@@ -258,10 +272,12 @@ export function computeDueAlerts(params: {
 
   // 4. Current-month Budget threshold & exceeded alerts
   if (budgets.length > 0 && categories.length > 0) {
+    const invoicePaymentTxIds = new Set(invoicePayments.map((p) => p.transactionId).filter(Boolean));
     const catMap = new Map(categories.map((c) => [c.id, c.name]));
     const spentByCat = new Map<string, number>();
     for (const tx of transactions) {
       if (tx.type !== 'expense' || getEffectiveMonth(tx) !== currentMonth) continue;
+      if (invoicePaymentTxIds.has(tx.id)) continue;
       if (tx.splits.length > 0) {
         for (const s of tx.splits) {
           spentByCat.set(s.categoryId, roundMoney((spentByCat.get(s.categoryId) ?? 0) + s.amount));
