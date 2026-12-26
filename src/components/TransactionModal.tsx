@@ -40,7 +40,7 @@ export function TransactionModal({
   defaultCardId = '',
   defaultAccountId = '',
 }: TransactionModalProps) {
-  const { user, accounts, cards, categories, currency, notify } = useFinance();
+  const { user, accounts, cards, categories, transactions, currency, notify } = useFinance();
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.archived), [accounts]);
   const activeCards = useMemo(() => cards.filter((c) => !c.archived), [cards]);
@@ -61,11 +61,24 @@ export function TransactionModal({
   const [recurrence, setRecurrence] = useState<RecurrenceKind>('none');
   const [installments, setInstallments] = useState(1);
   const [repeatMonths, setRepeatMonths] = useState(1);
+  const [reparcelAmountMode, setReparcelAmountMode] = useState<'groupTotal' | 'entered'>('groupTotal');
   const [tagsInput, setTagsInput] = useState('');
   const [notes, setNotes] = useState('');
   const [attachmentUrl, setAttachmentUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const isEditingSeries = Boolean(editing?.installmentGroupId && editing.installmentTotal > 1);
+  const existingGroupTxs = useMemo(() => {
+    if (!editing?.installmentGroupId || editing.installmentTotal <= 1) return [];
+    return transactions
+      .filter((t) => t.installmentGroupId === editing.installmentGroupId)
+      .sort((a, b) => a.installmentIndex - b.installmentIndex || a.date.localeCompare(b.date));
+  }, [editing, transactions]);
+  const existingGroupTotal = useMemo(
+    () => roundMoney(existingGroupTxs.reduce((acc, t) => acc + t.amount, 0)),
+    [existingGroupTxs],
+  );
 
   const filteredCategories = useMemo(
     () =>
@@ -134,8 +147,11 @@ export function TransactionModal({
         setSplits([]);
       }
       setRecurrence(editing.recurrence);
-      setInstallments(1);
+      setInstallments(
+        editing.installmentGroupId && editing.installmentTotal > 1 ? editing.installmentTotal : 1,
+      );
       setRepeatMonths(1);
+      setReparcelAmountMode('groupTotal');
       setTagsInput(editing.tags.join(', '));
       setNotes(editing.notes);
       setAttachmentUrl(editing.attachmentUrl);
@@ -160,6 +176,7 @@ export function TransactionModal({
       setRecurrence('none');
       setInstallments(1);
       setRepeatMonths(1);
+      setReparcelAmountMode('groupTotal');
       setTagsInput('');
       setNotes('');
       setAttachmentUrl('');
@@ -230,7 +247,19 @@ export function TransactionModal({
       }
     }
 
-    if (!editing && installments > 1 && roundMoney(parsedAmount) < installments * 0.01) {
+    const willReparcelSeries = Boolean(editing && isEditingSeries && installments !== editing.installmentTotal);
+    const willConvertToInstallments = Boolean(editing && !isEditingSeries && installments > 1);
+    const effectiveTotalAmount = willReparcelSeries
+      ? reparcelAmountMode === 'groupTotal' && existingGroupTotal > 0
+        ? existingGroupTotal
+        : parsedAmount
+      : parsedAmount;
+
+    if (
+      (willReparcelSeries || willConvertToInstallments || !editing) &&
+      installments > 1 &&
+      roundMoney(effectiveTotalAmount) < installments * 0.01
+    ) {
       setError(`Para dividir em ${installments}x, o valor total precisa ser de pelo menos ${formatCurrency(installments * 0.01, currency)}.`);
       return;
     }
@@ -258,7 +287,7 @@ export function TransactionModal({
         user.uid,
         {
           description: description.trim(),
-          amount: parsedAmount,
+          amount: willReparcelSeries ? effectiveTotalAmount : parsedAmount,
           type,
           status: nextStatus,
           date,
@@ -271,15 +300,24 @@ export function TransactionModal({
           splits: preparedSplits,
           tags,
           recurrence,
-          installments: !editing ? installments : 1,
-          repeatMonths: !editing ? repeatMonths : 1,
+          installments,
+          repeatMonths,
           notes,
           attachmentUrl: attachmentUrl.trim(),
         },
         cards,
         editing ?? undefined,
+        willReparcelSeries ? existingGroupTxs : undefined,
       );
-      notify(editing ? 'Lançamento atualizado.' : 'Lançamento registrado.');
+      notify(
+        willReparcelSeries
+          ? 'Parcelamento da série atualizado.'
+          : willConvertToInstallments
+            ? `Lançamento parcelado em ${installments}x.`
+            : editing
+              ? 'Lançamento atualizado.'
+              : 'Lançamento registrado.',
+      );
       onClose();
     } catch (err) {
       setError(formatUserFriendlyFirestoreError(err));
@@ -384,7 +422,12 @@ export function TransactionModal({
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="tx-amount" className={labelCls}>
-              Valor {installments > 1 && !editing ? '(total)' : ''}
+              Valor{' '}
+              {installments > 1 && !isEditingSeries
+                ? '(total)'
+                : isEditingSeries
+                  ? `(parcela ${editing?.installmentIndex}/${editing?.installmentTotal})`
+                  : ''}
             </label>
             <input
               id="tx-amount"
@@ -714,8 +757,8 @@ export function TransactionModal({
         )}
 
         {/* Recurrence & Installments */}
-        {!editing && (
-          <div className="grid sm:grid-cols-2 gap-4 border-t border-slate-200 dark:border-slate-800 pt-4">
+        <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+          <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="tx-inst" className={labelCls}>
                 Parcelas
@@ -729,7 +772,32 @@ export function TransactionModal({
                 onChange={(e) => setInstallments(Math.max(1, Math.min(60, Math.round(Number(e.target.value) || 1))))}
                 className={`${inputCls} tabular-nums`}
               />
-              {installments > 1 && Number.isFinite(parsedAmount) && parsedAmount > 0 && (
+              {isEditingSeries && editing && installments === editing.installmentTotal && (
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  Parcela {editing.installmentIndex} de {editing.installmentTotal}
+                  {existingGroupTotal > 0
+                    ? ` · Total série ${formatCurrency(existingGroupTotal, currency)}`
+                    : ''}
+                </p>
+              )}
+              {isEditingSeries && editing && installments !== editing.installmentTotal && (
+                <p className="mt-1 text-xs text-teal-700 dark:text-cyan-400 tabular-nums font-medium">
+                  {installments === 1
+                    ? `Unificar em compra única de ${formatCurrency(
+                        reparcelAmountMode === 'groupTotal' && existingGroupTotal > 0
+                          ? existingGroupTotal
+                          : parsedAmount || 0,
+                        currency,
+                      )}`
+                    : `Re-parcelar em ${installments}× de ${formatCurrency(
+                        (reparcelAmountMode === 'groupTotal' && existingGroupTotal > 0
+                          ? existingGroupTotal
+                          : parsedAmount || 0) / installments,
+                        currency,
+                      )}`}
+                </p>
+              )}
+              {!isEditingSeries && installments > 1 && Number.isFinite(parsedAmount) && parsedAmount > 0 && (
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                   {installments}× de {formatCurrency(parsedAmount / installments, currency)}
                 </p>
@@ -752,7 +820,7 @@ export function TransactionModal({
                   </option>
                 ))}
               </select>
-              {recurrence === 'monthly' && installments === 1 && (
+              {recurrence === 'monthly' && installments === 1 && !isEditingSeries && (
                 <div className="mt-2 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                   <span>Repetir por</span>
                   <input
@@ -770,7 +838,39 @@ export function TransactionModal({
               )}
             </div>
           </div>
-        )}
+
+          {isEditingSeries && editing && installments !== editing.installmentTotal && existingGroupTotal > 0 && (
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+              <p className="font-medium text-slate-700 dark:text-slate-200">
+                Você alterou o número de parcelas de {editing.installmentTotal}× para {installments}×. Qual valor deseja distribuir?
+              </p>
+              <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+                <input
+                  type="radio"
+                  name="reparcelAmountMode"
+                  checked={reparcelAmountMode === 'groupTotal'}
+                  onChange={() => setReparcelAmountMode('groupTotal')}
+                  className="accent-emerald-700"
+                />
+                <span>
+                  Total atual da série ({formatCurrency(existingGroupTotal, currency)})
+                </span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+                <input
+                  type="radio"
+                  name="reparcelAmountMode"
+                  checked={reparcelAmountMode === 'entered'}
+                  onChange={() => setReparcelAmountMode('entered')}
+                  className="accent-emerald-700"
+                />
+                <span>
+                  Valor digitado acima ({formatCurrency(Number.isFinite(parsedAmount) ? parsedAmount : 0, currency)})
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
 
         {/* Tags, notes & receipt URL */}
         <div className="grid sm:grid-cols-2 gap-4 border-t border-slate-200 dark:border-slate-800 pt-4">

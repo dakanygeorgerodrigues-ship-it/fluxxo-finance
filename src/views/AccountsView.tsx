@@ -29,18 +29,22 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('checking');
   const [institution, setInstitution] = useState('');
-  const [initialBalanceStr, setInitialBalanceStr] = useState('0,00');
+  const [initialBalanceStr, setInitialBalanceStr] = useState('');
+  const [initialBalanceSign, setInitialBalanceSign] = useState<1 | -1>(1);
   const [color, setColor] = useState(COLOR_PALETTE[0]);
   const [includeInTotal, setIncludeInTotal] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const currencySymbol = currency === 'BRL' ? 'R$' : currency === 'USD' ? 'US$' : '€';
 
   const openCreate = () => {
     setEditing(null);
     setName('');
     setType('checking');
     setInstitution('');
-    setInitialBalanceStr('0,00');
+    setInitialBalanceStr('');
+    setInitialBalanceSign(1);
     setColor(COLOR_PALETTE[0]);
     setIncludeInTotal(true);
     setError('');
@@ -52,11 +56,30 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
     setName(acc.name);
     setType(acc.type);
     setInstitution(acc.institution);
-    setInitialBalanceStr(acc.initialBalance.toFixed(2).replace('.', ','));
+    setInitialBalanceSign(acc.initialBalance < 0 ? -1 : 1);
+    setInitialBalanceStr(
+      acc.initialBalance === 0 ? '' : Math.abs(acc.initialBalance).toFixed(2).replace('.', ','),
+    );
     setColor(acc.color);
     setIncludeInTotal(acc.includeInTotal);
     setError('');
     setModalOpen(true);
+  };
+
+  const handleBalanceChange = (raw: string) => {
+    const trimmed = raw.trim();
+    if (/^[\u2212\u2013\u2014-]/.test(trimmed)) {
+      setInitialBalanceSign(-1);
+      setInitialBalanceStr(raw.replace(/^[\s\u2212\u2013\u2014-]+/, ''));
+      return;
+    }
+    if (/^\+/.test(trimmed)) {
+      setInitialBalanceSign(1);
+      setInitialBalanceStr(raw.replace(/^\s*\++/, ''));
+      return;
+    }
+    // Keep only digits, separators, spaces and currency prefix for easy typing/pasting
+    setInitialBalanceStr(raw.replace(/[^\d.,\s]/g, ''));
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -66,10 +89,15 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
       setError('Informe o nome da conta.');
       return;
     }
-    const bal = parseMoneyInput(initialBalanceStr);
-    if (!Number.isFinite(bal)) {
-      setError('Informe um saldo inicial válido.');
-      return;
+    let bal = 0;
+    if (initialBalanceStr.trim() !== '') {
+      const parsed = parseMoneyInput(initialBalanceStr);
+      if (!Number.isFinite(parsed)) {
+        setError('Informe um saldo inicial válido (ex.: 1.500,00).');
+        return;
+      }
+      bal = Math.abs(parsed) * initialBalanceSign;
+      if (bal === 0) bal = 0;
     }
     setSaving(true);
     try {
@@ -308,18 +336,60 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
             </div>
           </div>
           <div>
-            <label htmlFor="acc-bal" className={labelCls}>
-              Saldo inicial
-            </label>
-            <input
-              id="acc-bal"
-              type="text"
-              inputMode="decimal"
-              value={initialBalanceStr}
-              onChange={(e) => setInitialBalanceStr(e.target.value)}
-              className={`${inputCls} font-mono tabular-nums`}
-              required
-            />
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label htmlFor="acc-bal" className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Saldo inicial (opcional)
+              </label>
+              <div className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-md text-[11px] font-medium">
+                <button
+                  type="button"
+                  onClick={() => setInitialBalanceSign(1)}
+                  className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                    initialBalanceSign === 1
+                      ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  + Positivo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInitialBalanceSign(-1)}
+                  className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                    initialBalanceSign === -1
+                      ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  − Negativo
+                </button>
+              </div>
+            </div>
+            <div className="relative">
+              <span
+                className={`absolute left-3 top-1/2 -translate-y-1/2 text-sm font-mono font-semibold pointer-events-none ${
+                  initialBalanceSign === -1
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {initialBalanceSign === -1 ? `−${currencySymbol}` : currencySymbol}
+              </span>
+              <input
+                id="acc-bal"
+                type="text"
+                inputMode="decimal"
+                value={initialBalanceStr}
+                onChange={(e) => handleBalanceChange(e.target.value)}
+                placeholder="0,00"
+                className={`${inputCls} font-mono tabular-nums font-semibold ${
+                  initialBalanceSign === -1 ? 'pl-14 text-rose-700 dark:text-rose-400' : 'pl-11'
+                }`}
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              Deixe em branco para começar com {currencySymbol} 0,00.
+            </p>
           </div>
           <div>
             <span className={labelCls}>Cor de identificação</span>

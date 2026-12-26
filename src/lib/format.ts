@@ -99,17 +99,21 @@ export function safeId(prefix = 'id'): string {
 export function parseMoneyInput(raw: string): number {
   const cleaned = raw
     .trim()
+    .replace(/[\u2212\u2013\u2014]/g, '-')
     .replace(/(?:R\$|US\$|BRL|EUR|€)/gi, '')
     .replace(/\s/g, '');
   if (!cleaned) return NaN;
-  // Support Brazilian "1.234,56" and standard "1234.56"
+  // Support both Brazilian "1.234,56" and standard "1,234.56"
   if (cleaned.includes(',') && cleaned.includes('.')) {
-    return Number(cleaned.replace(/\./g, '').replace(',', '.'));
+    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+      return Number(cleaned.replace(/\./g, '').replace(',', '.'));
+    }
+    return Number(cleaned.replace(/,/g, ''));
   }
   if (cleaned.includes(',')) {
     return Number(cleaned.replace(',', '.'));
   }
-  // Brazilian thousands without decimals (e.g. "1.500" or "12.000")
+  // Brazilian thousands without decimals (e.g. "1.500" or "-12.000")
   if (/^-?\d{1,3}(?:\.\d{3})+$/.test(cleaned)) {
     return Number(cleaned.replace(/\./g, ''));
   }

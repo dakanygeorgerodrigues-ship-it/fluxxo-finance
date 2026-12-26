@@ -368,17 +368,23 @@ export interface TransactionInput {
   attachmentUrl: string;
 }
 
+function stripInstallmentSuffix(desc: string): string {
+  return (desc || '').replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
+}
+
 export async function saveTransaction(
   uid: string,
   input: TransactionInput,
   cards: CreditCard[],
   existing?: Transaction,
+  existingGroupTxs?: Transaction[],
 ): Promise<void> {
   const ownerId = cleanId(uid);
   const splits = sanitizeSplits(input.splits);
   const tags = sanitizeTags(input.tags);
   const card = input.cardId ? cards.find((c) => c.id === input.cardId) : undefined;
   const attachmentUrl = sanitizeUrl(input.attachmentUrl);
+  const colPath = `users/${uid}/transactions`;
 
   const buildPayload = (
     date: string,
@@ -416,56 +422,254 @@ export async function saveTransaction(
     };
   };
 
+  const count = clampInt(input.installments ?? 1, 1, 60);
+  const repeatCount =
+    count === 1 && input.recurrence === 'monthly'
+      ? clampInt(input.repeatMonths ?? 1, 1, 12)
+      : 1;
+
   if (existing) {
-    const path = `users/${uid}/transactions/${cleanId(existing.id)}`;
+    const existingIsSeries = Boolean(existing.installmentGroupId && existing.installmentTotal > 1);
     const invMonth = card
       ? input.invoiceMonth || computeInvoiceMonth(input.date, card.closingDay)
       : '';
+
+    // 1. Re-parcel an existing installment series (e.g. 3x -> 6x or 6x -> 1x)
+    if (
+      existingIsSeries &&
+      count !== existing.installmentTotal &&
+      existingGroupTxs &&
+      existingGroupTxs.length > 0
+    ) {
+      const sorted = [...existingGroupTxs].sort(
+        (a, b) => a.installmentIndex - b.installmentIndex || a.date.localeCompare(b.date),
+      );
+      const firstDoc = sorted[0];
+      const baseDate = existing.installmentIndex === 1 ? input.date : firstDoc.date;
+      const baseInvoice = card
+        ? existing.installmentIndex === 1
+          ? invMonth
+          : firstDoc.cardId === card.id && firstDoc.invoiceMonth
+            ? firstDoc.invoiceMonth
+            : computeInvoiceMonth(firstDoc.date, card.closingDay)
+        : '';
+      const baseDesc = stripInstallmentSuffix(input.description) || cleanStr(input.description, 108);
+      const groupId = existing.installmentGroupId || safeId('grp');
+
+      try {
+        const batch = writeBatch(db);
+        for (const oldTx of sorted.slice(0, 120)) {
+          batch.delete(doc(db, colPath, cleanId(oldTx.id)));
+        }
+        if (count === 1) {
+          const txId = safeId('tx');
+          const txSplits =
+            input.type !== 'transfer' && splits.length > 0
+              ? scaleSplitsForAmount(splits, input.amount)
+              : [];
+          const payload = buildPayload(
+            baseDate,
+            input.amount,
+            baseDesc,
+            card ? (firstDoc.cardId === card.id ? firstDoc.status : 'pending') : input.status,
+            baseInvoice,
+            '',
+            0,
+            0,
+            txSplits,
+          );
+          batch.set(doc(db, colPath, txId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          const perInstallment = roundMoney(input.amount / count);
+          const firstRemainder = roundMoney(input.amount - perInstallment * (count - 1));
+          for (let i = 0; i < count; i++) {
+            const txDate = addMonthsToDate(baseDate, i);
+            const curInv = card ? shiftMonth(baseInvoice, i) : '';
+            const amt = i === 0 ? firstRemainder : perInstallment;
+            const txStatus: TransactionStatus =
+              i === 0
+                ? card
+                  ? firstDoc.cardId === card.id
+                    ? firstDoc.status
+                    : 'pending'
+                  : input.status
+                : 'pending';
+            const txSplits =
+              input.type !== 'transfer' && splits.length > 0
+                ? scaleSplitsForAmount(splits, amt)
+                : [];
+            const txId = safeId('tx');
+            const payload = buildPayload(
+              txDate,
+              amt,
+              `${cleanStr(baseDesc, 108)} (${i + 1}/${count})`,
+              txStatus,
+              curInv,
+              groupId,
+              i + 1,
+              count,
+              txSplits,
+            );
+            batch.set(doc(db, colPath, txId), {
+              ...payload,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+        return;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, colPath);
+      }
+    }
+
+    // 2. Convert a single (1x) transaction into N installments
+    if (!existingIsSeries && count > 1) {
+      const groupId = safeId('grp');
+      const perInstallment = roundMoney(input.amount / count);
+      const firstRemainder = roundMoney(input.amount - perInstallment * (count - 1));
+      const baseDesc = stripInstallmentSuffix(input.description) || cleanStr(input.description, 108);
+
+      try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, colPath, cleanId(existing.id)));
+        for (let i = 0; i < count; i++) {
+          const txDate = addMonthsToDate(input.date, i);
+          const curInv = card ? shiftMonth(invMonth, i) : '';
+          const amt = i === 0 ? firstRemainder : perInstallment;
+          const txStatus: TransactionStatus =
+            i === 0
+              ? card
+                ? existing.cardId === card.id
+                  ? existing.status
+                  : 'pending'
+                : input.status
+              : 'pending';
+          const txSplits =
+            input.type !== 'transfer' && splits.length > 0
+              ? scaleSplitsForAmount(splits, amt)
+              : [];
+          const txId = safeId('tx');
+          const payload = buildPayload(
+            txDate,
+            amt,
+            `${cleanStr(baseDesc, 108)} (${i + 1}/${count})`,
+            txStatus,
+            curInv,
+            groupId,
+            i + 1,
+            count,
+            txSplits,
+          );
+          batch.set(doc(db, colPath, txId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        return;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, colPath);
+      }
+    }
+
+    // 3. Normal single-doc update (plus optional monthly recurrence expansion)
+    const path = `${colPath}/${cleanId(existing.id)}`;
+    const nextGroupId =
+      !existingIsSeries && repeatCount > 1
+        ? existing.installmentGroupId || safeId('rec')
+        : existing.installmentGroupId;
     const payload = buildPayload(
       input.date,
       input.amount,
       input.description,
       input.status,
       invMonth,
-      existing.installmentGroupId,
+      nextGroupId,
       existing.installmentIndex,
       existing.installmentTotal,
     );
     try {
-      await updateDoc(doc(db, path), {
-        description: payload.description,
-        amount: payload.amount,
-        type: payload.type,
-        status: payload.status,
-        date: payload.date,
-        invoiceMonth: payload.invoiceMonth,
-        accountId: payload.accountId,
-        toAccountId: payload.toAccountId,
-        cardId: payload.cardId,
-        categoryId: payload.categoryId,
-        subcategory: payload.subcategory,
-        splits: payload.splits,
-        tags: payload.tags,
-        recurrence: payload.recurrence,
-        installmentGroupId: payload.installmentGroupId,
-        installmentIndex: payload.installmentIndex,
-        installmentTotal: payload.installmentTotal,
-        notes: payload.notes,
-        attachmentUrl: payload.attachmentUrl,
-        updatedAt: serverTimestamp(),
-      });
+      if (!existingIsSeries && repeatCount > 1) {
+        const batch = writeBatch(db);
+        batch.update(doc(db, path), {
+          description: payload.description,
+          amount: payload.amount,
+          type: payload.type,
+          status: payload.status,
+          date: payload.date,
+          invoiceMonth: payload.invoiceMonth,
+          accountId: payload.accountId,
+          toAccountId: payload.toAccountId,
+          cardId: payload.cardId,
+          categoryId: payload.categoryId,
+          subcategory: payload.subcategory,
+          splits: payload.splits,
+          tags: payload.tags,
+          recurrence: payload.recurrence,
+          installmentGroupId: payload.installmentGroupId,
+          installmentIndex: payload.installmentIndex,
+          installmentTotal: payload.installmentTotal,
+          notes: payload.notes,
+          attachmentUrl: payload.attachmentUrl,
+          updatedAt: serverTimestamp(),
+        });
+        for (let i = 1; i < repeatCount; i++) {
+          const txDate = addMonthsToDate(input.date, i);
+          const curInv = card ? shiftMonth(invMonth, i) : '';
+          const txId = safeId('tx');
+          const copyPayload = buildPayload(
+            txDate,
+            input.amount,
+            input.description,
+            'pending',
+            curInv,
+            nextGroupId,
+            0,
+            0,
+          );
+          batch.set(doc(db, colPath, txId), {
+            ...copyPayload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      } else {
+        await updateDoc(doc(db, path), {
+          description: payload.description,
+          amount: payload.amount,
+          type: payload.type,
+          status: payload.status,
+          date: payload.date,
+          invoiceMonth: payload.invoiceMonth,
+          accountId: payload.accountId,
+          toAccountId: payload.toAccountId,
+          cardId: payload.cardId,
+          categoryId: payload.categoryId,
+          subcategory: payload.subcategory,
+          splits: payload.splits,
+          tags: payload.tags,
+          recurrence: payload.recurrence,
+          installmentGroupId: payload.installmentGroupId,
+          installmentIndex: payload.installmentIndex,
+          installmentTotal: payload.installmentTotal,
+          notes: payload.notes,
+          attachmentUrl: payload.attachmentUrl,
+          updatedAt: serverTimestamp(),
+        });
+      }
       return;
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
   }
-
-  const count = clampInt(input.installments ?? 1, 1, 60);
-  const repeatCount =
-    count === 1 && input.recurrence === 'monthly'
-      ? clampInt(input.repeatMonths ?? 1, 1, 12)
-      : 1;
-  const colPath = `users/${uid}/transactions`;
 
   try {
     const batch = writeBatch(db);
