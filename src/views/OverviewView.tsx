@@ -24,6 +24,8 @@ import { useFinance } from '../context/FinanceContext';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
 import { toggleTransactionStatus } from '../lib/financeService';
 import {
+  computeBudgetProgress,
+  formatCompactAxisValue,
   formatCurrency,
   formatMonthLabel,
   formatShortDateBR,
@@ -58,6 +60,7 @@ export function OverviewView({
     goals,
     totalCurrentBalance,
     totalProjectedBalance,
+    invoicePaymentTxIds,
     getMonthCategoryTotals,
     getCardInvoiceTotal,
     getCardUsedLimit,
@@ -72,6 +75,7 @@ export function OverviewView({
     let expenseTotal = 0;
     for (const tx of transactions) {
       if (tx.type === 'transfer') continue;
+      if (invoicePaymentTxIds.has(tx.id)) continue;
       if (getEffectiveMonth(tx) !== selectedMonth) continue;
       if (tx.type === 'income') {
         incomeTotal += tx.amount;
@@ -84,7 +88,7 @@ export function OverviewView({
     const prevMonth = shiftMonth(selectedMonth, -1);
     let prevExpense = 0;
     for (const tx of transactions) {
-      if (tx.type === 'expense' && getEffectiveMonth(tx) === prevMonth) {
+      if (tx.type === 'expense' && !invoicePaymentTxIds.has(tx.id) && getEffectiveMonth(tx) === prevMonth) {
         prevExpense += tx.amount;
       }
     }
@@ -101,7 +105,7 @@ export function OverviewView({
       savingsRate,
       expDeltaPct,
     };
-  }, [transactions, selectedMonth]);
+  }, [transactions, selectedMonth, invoicePaymentTxIds]);
 
   const cashFlowData = useMemo(() => {
     const months: string[] = [];
@@ -113,6 +117,7 @@ export function OverviewView({
       let exp = 0;
       for (const tx of transactions) {
         if (tx.type === 'transfer') continue;
+        if (invoicePaymentTxIds.has(tx.id)) continue;
         if (getEffectiveMonth(tx) !== m) continue;
         if (tx.type === 'income') inc += tx.amount;
         else exp += tx.amount;
@@ -123,7 +128,7 @@ export function OverviewView({
         despesas: roundMoney(exp),
       };
     });
-  }, [transactions, selectedMonth]);
+  }, [transactions, selectedMonth, invoicePaymentTxIds]);
 
   const categoryBreakdown = useMemo(() => {
     const totals = getMonthCategoryTotals(selectedMonth, 'expense');
@@ -133,14 +138,19 @@ export function OverviewView({
         id: catId,
         name: catMap.get(catId)?.name || 'Outros',
         color: catMap.get(catId)?.color || '#64748b',
-        value,
+        value: roundMoney(value),
       }))
       .sort((a, b) => b.value - a.value);
-    const total = rows.reduce((acc, r) => acc + r.value, 0);
-    return {
-      rows: rows.slice(0, 6),
-      total,
-    };
+    const total = roundMoney(rows.reduce((acc, r) => acc + r.value, 0));
+    if (rows.length > 6) {
+      const top = rows.slice(0, 5);
+      const othersValue = roundMoney(rows.slice(5).reduce((acc, r) => acc + r.value, 0));
+      return {
+        rows: [...top, { id: '__others__', name: 'Outros', color: '#64748b', value: othersValue }],
+        total,
+      };
+    }
+    return { rows, total };
   }, [getMonthCategoryTotals, selectedMonth, categories]);
 
   const pendingItems = useMemo(() => {
@@ -157,16 +167,19 @@ export function OverviewView({
       .filter((b) => b.month === selectedMonth)
       .map((b) => {
         const spent = totals.get(b.categoryId) ?? 0;
-        const pct = b.limitAmount > 0 ? Math.round((spent / b.limitAmount) * 100) : 0;
+        const { pct, rawPct, over, warn } = computeBudgetProgress(spent, b.limitAmount, b.alertPercent);
         return {
           ...b,
           catName: catMap.get(b.categoryId)?.name || 'Categoria',
           catColor: catMap.get(b.categoryId)?.color || '#047857',
           spent,
           pct,
+          rawPct,
+          over,
+          warn,
         };
       })
-      .sort((a, b) => b.pct - a.pct)
+      .sort((a, b) => b.rawPct - a.rawPct)
       .slice(0, 4);
   }, [budgets, selectedMonth, getMonthCategoryTotals, categories]);
 
@@ -292,7 +305,8 @@ export function OverviewView({
             {formatCurrency(totalProjectedBalance, currency, hideBalances)}
           </p>
           <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            Resultado mês: {formatCurrency(monthStats.balanceMonth, currency, hideBalances)} · {monthStats.savingsRate}% economia
+            Resultado mês: {formatCurrency(monthStats.balanceMonth, currency, hideBalances)} ·{' '}
+            {hideBalances ? '••%' : `${monthStats.savingsRate}%`} economia
           </p>
         </div>
       </div>
@@ -342,7 +356,7 @@ export function OverviewView({
                   axisLine={false}
                   tickLine={false}
                   width={56}
-                  tickFormatter={(v) => (hideBalances ? '••' : `${Math.round(v / 1000)}k`)}
+                  tickFormatter={(v) => (hideBalances ? '••' : formatCompactAxisValue(Number(v)))}
                 />
                 <Tooltip
                   contentStyle={{
@@ -626,8 +640,8 @@ export function OverviewView({
           ) : (
             <div className="space-y-3.5">
               {budgetAlerts.map((b) => {
-                const over = b.pct >= 100;
-                const warn = b.pct >= b.alertPercent && !over;
+                const over = b.over;
+                const warn = b.warn;
                 return (
                   <div key={b.id}>
                     <div className="flex items-center justify-between gap-2 text-xs">

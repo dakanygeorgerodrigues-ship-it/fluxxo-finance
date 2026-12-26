@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { RECURRENCE_LABELS } from '../lib/defaults';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
@@ -85,13 +85,28 @@ export function TransactionModal({
     [activeCards, cardId],
   );
 
+  const wasOpenRef = useRef(false);
+  const lastEditIdRef = useRef<string | null>(null);
+
   const estimatedInvoiceMonth = useMemo(() => {
     if (paymentMode !== 'card' || !selectedCard || !date) return '';
+    if (editing && editing.cardId === cardId && editing.date === date && editing.invoiceMonth) {
+      return editing.invoiceMonth;
+    }
     return computeInvoiceMonth(date, selectedCard.closingDay);
-  }, [paymentMode, selectedCard, date]);
+  }, [paymentMode, selectedCard, date, editing, cardId]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      lastEditIdRef.current = null;
+      return;
+    }
+    const editId = editing?.id ?? null;
+    if (wasOpenRef.current && lastEditIdRef.current === editId) return;
+    wasOpenRef.current = true;
+    lastEditIdRef.current = editId;
+
     setError('');
     if (editing) {
       setType(editing.type);
@@ -207,12 +222,17 @@ export function TransactionModal({
         setError('Preencha categoria e valor válido em todas as divisões.');
         return;
       }
-      if (Math.abs(splitsSum - roundMoney(parsedAmount)) > 0.05) {
+      if (Math.abs(splitsSum - roundMoney(parsedAmount)) > 0.009) {
         setError(
           `A soma das divisões (${formatCurrency(splitsSum, currency)}) precisa ser igual ao total (${formatCurrency(parsedAmount, currency)}).`,
         );
         return;
       }
+    }
+
+    if (!editing && installments > 1 && roundMoney(parsedAmount) < installments * 0.01) {
+      setError(`Para dividir em ${installments}x, o valor total precisa ser de pelo menos ${formatCurrency(installments * 0.01, currency)}.`);
+      return;
     }
 
     if (attachmentUrl.trim() && !/^https?:\/\/.+/.test(attachmentUrl.trim())) {
@@ -227,16 +247,23 @@ export function TransactionModal({
         .map((t) => t.trim())
         .filter(Boolean);
 
+      const isCardExpense = paymentMode === 'card' && type === 'expense';
+      const nextStatus: TransactionStatus = isCardExpense
+        ? editing && editing.cardId === cardId
+          ? editing.status
+          : 'pending'
+        : status;
+
       await saveTransaction(
         user.uid,
         {
           description: description.trim(),
           amount: parsedAmount,
           type,
-          status: paymentMode === 'card' && type === 'expense' ? 'pending' : status,
+          status: nextStatus,
           date,
           invoiceMonth: estimatedInvoiceMonth,
-          accountId: paymentMode === 'card' && type === 'expense' ? '' : accountId,
+          accountId: isCardExpense ? '' : accountId,
           toAccountId: type === 'transfer' ? toAccountId : '',
           cardId: paymentMode === 'card' && type === 'expense' ? cardId : '',
           categoryId: type === 'transfer' ? '' : useSplits ? 'multi' : categoryId,
@@ -316,12 +343,26 @@ export function TransactionModal({
               onClick={() => {
                 setType(val);
                 if (val !== 'expense') setPaymentMode('account');
+                if (val === 'transfer') {
+                  setUseSplits(false);
+                  setSplits([]);
+                  return;
+                }
                 const nextCats = categories.filter(
                   (c) => !c.archived && c.kind === (val === 'income' ? 'income' : 'expense'),
                 );
                 if (!nextCats.some((c) => c.id === categoryId)) {
                   setCategoryId(nextCats[0]?.id || '');
                   setSubcategory('');
+                }
+                if (splits.length > 0) {
+                  setSplits((prev) =>
+                    prev.map((s) =>
+                      nextCats.some((c) => c.id === s.categoryId)
+                        ? s
+                        : { ...s, categoryId: nextCats[0]?.id || '', subcategory: '' },
+                    ),
+                  );
                 }
               }}
               className={`py-2 px-3 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
@@ -659,7 +700,7 @@ export function TransactionModal({
                   </button>
                   <span
                     className={`tabular-nums font-medium ${
-                      Number.isFinite(parsedAmount) && Math.abs(splitsSum - roundMoney(parsedAmount)) <= 0.05
+                      Number.isFinite(parsedAmount) && Math.abs(splitsSum - roundMoney(parsedAmount)) <= 0.009
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-amber-700 dark:text-amber-400'
                     }`}
@@ -685,7 +726,7 @@ export function TransactionModal({
                 min={1}
                 max={60}
                 value={installments}
-                onChange={(e) => setInstallments(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+                onChange={(e) => setInstallments(Math.max(1, Math.min(60, Math.round(Number(e.target.value) || 1))))}
                 className={`${inputCls} tabular-nums`}
               />
               {installments > 1 && Number.isFinite(parsedAmount) && parsedAmount > 0 && (
@@ -720,7 +761,7 @@ export function TransactionModal({
                     max={12}
                     value={repeatMonths}
                     onChange={(e) =>
-                      setRepeatMonths(Math.max(1, Math.min(12, Number(e.target.value) || 1)))
+                      setRepeatMonths(Math.max(1, Math.min(12, Math.round(Number(e.target.value) || 1))))
                     }
                     className="w-16 px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 tabular-nums"
                   />

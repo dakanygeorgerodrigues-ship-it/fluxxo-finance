@@ -15,6 +15,7 @@ import {
 import { useFinance } from '../context/FinanceContext';
 import {
   exportTransactionsCSV,
+  formatCompactAxisValue,
   formatCurrency,
   formatMonthLabel,
   getDaysInMonth,
@@ -33,6 +34,7 @@ export function ReportsView() {
     cards,
     categories,
     transactions,
+    invoicePaymentTxIds,
     getMonthCategoryTotals,
     notify,
   } = useFinance();
@@ -45,6 +47,7 @@ export function ReportsView() {
       let exp = 0;
       for (const tx of transactions) {
         if (tx.type === 'transfer') continue;
+        if (invoicePaymentTxIds.has(tx.id)) continue;
         if (getEffectiveMonth(tx) !== m) continue;
         if (tx.type === 'income') inc += tx.amount;
         else exp += tx.amount;
@@ -58,13 +61,14 @@ export function ReportsView() {
       });
     }
     return out;
-  }, [transactions, selectedMonth]);
+  }, [transactions, selectedMonth, invoicePaymentTxIds]);
 
   const dailySpendSeries = useMemo(() => {
     const days = getDaysInMonth(selectedMonth);
     const byDay = new Map<number, number>();
     for (const tx of transactions) {
       if (tx.type !== 'expense') continue;
+      if (invoicePaymentTxIds.has(tx.id)) continue;
       if (!tx.date.startsWith(selectedMonth)) continue;
       const d = Number(tx.date.slice(8, 10));
       byDay.set(d, roundMoney((byDay.get(d) ?? 0) + tx.amount));
@@ -76,7 +80,7 @@ export function ReportsView() {
       cumulative = roundMoney(cumulative + amt);
       return { day: String(day), acumulado: cumulative };
     });
-  }, [transactions, selectedMonth]);
+  }, [transactions, selectedMonth, invoicePaymentTxIds]);
 
   const currentTotals = useMemo(
     () => getMonthCategoryTotals(selectedMonth, 'expense'),
@@ -228,7 +232,7 @@ export function ReportsView() {
                 axisLine={false}
                 tickLine={false}
                 width={56}
-                tickFormatter={(v) => (hideBalances ? '••' : `${Math.round(v / 1000)}k`)}
+                tickFormatter={(v) => (hideBalances ? '••' : formatCompactAxisValue(Number(v)))}
               />
               <Tooltip
                 contentStyle={{ backgroundColor: tooltipBg, borderColor: tooltipBorder, borderRadius: 8, fontSize: 12 }}
@@ -260,7 +264,7 @@ export function ReportsView() {
                 axisLine={false}
                 tickLine={false}
                 width={52}
-                tickFormatter={(v) => (hideBalances ? '••' : `${Math.round(v / 1000)}k`)}
+                tickFormatter={(v) => (hideBalances ? '••' : formatCompactAxisValue(Number(v)))}
               />
               <Tooltip
                 contentStyle={{ backgroundColor: tooltipBg, borderColor: tooltipBorder, borderRadius: 8, fontSize: 12 }}

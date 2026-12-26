@@ -123,6 +123,7 @@ interface FinanceContextValue {
   accountBalances: Map<string, AccountBalanceSummary>;
   totalCurrentBalance: number;
   totalProjectedBalance: number;
+  invoicePaymentTxIds: Set<string>;
   getMonthCategoryTotals: (monthKey: string, kind: 'expense' | 'income') => Map<string, number>;
   getCardInvoiceTransactions: (cardId: string, monthKey: string) => Transaction[];
   getCardInvoiceTotal: (cardId: string, monthKey: string) => number;
@@ -478,11 +479,17 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     };
   }, [accounts, accountBalances]);
 
+  const invoicePaymentTxIds = useMemo(
+    () => new Set(invoicePayments.map((p) => p.transactionId).filter(Boolean)),
+    [invoicePayments],
+  );
+
   const getMonthCategoryTotals = useCallback(
     (monthKey: string, kind: 'expense' | 'income') => {
       const totals = new Map<string, number>();
       for (const tx of transactions) {
         if (tx.type !== kind) continue;
+        if (invoicePaymentTxIds.has(tx.id)) continue;
         if (getEffectiveMonth(tx) !== monthKey) continue;
         if (tx.splits && tx.splits.length > 0) {
           for (const s of tx.splits) {
@@ -494,13 +501,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       }
       return totals;
     },
-    [transactions],
+    [transactions, invoicePaymentTxIds],
   );
 
   const getCardInvoiceTransactions = useCallback(
     (cardId: string, monthKey: string) =>
       transactions
-        .filter((tx) => tx.cardId === cardId && tx.invoiceMonth === monthKey)
+        .filter((tx) => tx.cardId === cardId && (tx.invoiceMonth || tx.date.slice(0, 7)) === monthKey)
         .sort((a, b) => b.date.localeCompare(a.date)),
     [transactions],
   );
@@ -508,7 +515,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const getCardInvoiceTotal = useCallback(
     (cardId: string, monthKey: string) => {
       const sum = transactions
-        .filter((tx) => tx.cardId === cardId && tx.invoiceMonth === monthKey)
+        .filter((tx) => tx.cardId === cardId && (tx.invoiceMonth || tx.date.slice(0, 7)) === monthKey)
         .reduce((acc, tx) => acc + (tx.type === 'income' ? -tx.amount : tx.amount), 0);
       return roundMoney(Math.max(0, sum));
     },
@@ -734,6 +741,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       accountBalances,
       totalCurrentBalance,
       totalProjectedBalance,
+      invoicePaymentTxIds,
       getMonthCategoryTotals,
       getCardInvoiceTransactions,
       getCardInvoiceTotal,
@@ -786,6 +794,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       accountBalances,
       totalCurrentBalance,
       totalProjectedBalance,
+      invoicePaymentTxIds,
       getMonthCategoryTotals,
       getCardInvoiceTransactions,
       getCardInvoiceTotal,

@@ -6,7 +6,7 @@ import { useFinance } from '../context/FinanceContext';
 import { AVAILABLE_ICON_NAMES, COLOR_PALETTE } from '../lib/defaults';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
 import { addGoalDeposit, removeGoal, saveGoal } from '../lib/financeService';
-import { formatCurrency, formatDateBR, parseMoneyInput } from '../lib/format';
+import { formatCurrency, formatDateBR, parseMoneyInput, roundMoney } from '../lib/format';
 import type { Goal } from '../types/finance';
 
 export function GoalsView() {
@@ -15,6 +15,7 @@ export function GoalsView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [depositGoal, setDepositGoal] = useState<Goal | null>(null);
   const [depositStr, setDepositStr] = useState('');
+  const [depositError, setDepositError] = useState('');
 
   const [editing, setEditing] = useState<Goal | null>(null);
   const [name, setName] = useState('');
@@ -96,17 +97,21 @@ export function GoalsView() {
 
   const handleDeposit = async (e: FormEvent) => {
     e.preventDefault();
+    setDepositError('');
     if (!user || !depositGoal) return;
     const amount = parseMoneyInput(depositStr);
-    if (!Number.isFinite(amount) || amount === 0) return;
+    if (!Number.isFinite(amount) || amount === 0) {
+      setDepositError('Informe um valor diferente de zero.');
+      return;
+    }
     setSaving(true);
     try {
       await addGoalDeposit(user.uid, depositGoal, amount);
-      notify('Aporte registrado na meta.');
+      notify(amount > 0 ? 'Aporte registrado na meta.' : 'Resgate registrado na meta.');
       setDepositGoal(null);
       setDepositStr('');
     } catch (err) {
-      notify(formatUserFriendlyFirestoreError(err), 'error');
+      setDepositError(formatUserFriendlyFirestoreError(err));
     } finally {
       setSaving(false);
     }
@@ -116,8 +121,8 @@ export function GoalsView() {
     'w-full px-3 py-2 text-sm bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-700 dark:focus:border-emerald-500';
   const labelCls = 'block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5';
 
-  const totalSaved = goals.reduce((a, g) => a + g.currentAmount, 0);
-  const totalTarget = goals.reduce((a, g) => a + g.targetAmount, 0);
+  const totalSaved = roundMoney(goals.reduce((a, g) => a + g.currentAmount, 0));
+  const totalTarget = roundMoney(goals.reduce((a, g) => a + g.targetAmount, 0));
 
   return (
     <div className="space-y-6">
@@ -166,8 +171,14 @@ export function GoalsView() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {goals.map((g) => {
-            const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.currentAmount / g.targetAmount) * 100)) : 0;
-            const remaining = Math.max(0, g.targetAmount - g.currentAmount);
+            const rawPct = g.targetAmount > 0 ? (g.currentAmount / g.targetAmount) * 100 : 0;
+            const pct =
+              g.targetAmount > 0
+                ? g.currentAmount >= g.targetAmount
+                  ? 100
+                  : Math.min(99, Math.round(rawPct))
+                : 0;
+            const remaining = roundMoney(Math.max(0, g.targetAmount - g.currentAmount));
             return (
               <div
                 key={g.id}
@@ -252,6 +263,7 @@ export function GoalsView() {
                     onClick={() => {
                       setDepositGoal(g);
                       setDepositStr('');
+                      setDepositError('');
                     }}
                     className="w-full py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-950 rounded-lg transition-colors cursor-pointer"
                   >
@@ -420,6 +432,9 @@ export function GoalsView() {
               autoFocus
             />
           </div>
+          {depositError && (
+            <p className="text-sm text-rose-700 dark:text-rose-400">{depositError}</p>
+          )}
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
               type="button"

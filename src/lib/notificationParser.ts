@@ -108,11 +108,18 @@ export function buildNotificationFingerprint(rawText: string, date: string, amou
   return `ntf_${part1}_${part2}`.slice(0, 64);
 }
 
+function isValidCalendarDate(y: number, m: number, d: number): boolean {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
 function extractAmount(text: string): number | null {
   // Prefer explicit BRL/currency prefixes
   const patterns = [
-    /(?:R\$|BRL|US\$|€)\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2}|\d+\.\d{2}|\d+)/i,
-    /valor\s+(?:de\s+)?(?:R\$)?\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2}|\d+\.\d{2})/i,
+    /(?:R\$|BRL|US\$|€)\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:\.\d{3})+(?!\d)|\d+,\d{2}|\d+\.\d{1,2}|\d+)/i,
+    /valor\s+(?:de\s+)?(?:R\$)?\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:\.\d{3})+(?!\d)|\d+,\d{2}|\d+\.\d{1,2})/i,
     /(\d{1,3}(?:\.\d{3})*,\d{2})/,
   ];
   for (const re of patterns) {
@@ -124,6 +131,8 @@ function extractAmount(text: string): number | null {
         val = Number(raw.replace(/\./g, '').replace(',', '.'));
       } else if (raw.includes(',')) {
         val = Number(raw.replace(',', '.'));
+      } else if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) {
+        val = Number(raw.replace(/\./g, ''));
       } else {
         val = Number(raw);
       }
@@ -140,15 +149,15 @@ function extractDate(text: string): string {
   const fullMatch = text.match(/\b(\d{2})\/(\d{2})\/(\d{4})\b/);
   if (fullMatch) {
     const [, d, m, y] = fullMatch;
-    if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+    if (isValidCalendarDate(Number(y), Number(m), Number(d))) {
       return `${y}-${m}-${d}`;
     }
   }
   const shortMatch = text.match(/\b(\d{2})\/(\d{2})\b/);
   if (shortMatch) {
     const [, d, m] = shortMatch;
-    const year = today.slice(0, 4);
-    if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+    const year = Number(today.slice(0, 4));
+    if (isValidCalendarDate(year, Number(m), Number(d))) {
       return `${year}-${m}-${d}`;
     }
   }
@@ -248,8 +257,10 @@ function detectSourceBank(rawText: string, sourceApp?: string): string {
   if (sourceApp && sourceApp.trim()) return sourceApp.trim().slice(0, 60);
   const norm = normalize(rawText);
   for (const bank of KNOWN_BANKS) {
-    if (norm.includes(normalize(bank))) {
-      const trimmed = bank.trim();
+    const trimmed = bank.trim();
+    const escaped = normalize(trimmed).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i');
+    if (re.test(norm)) {
       return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
     }
   }

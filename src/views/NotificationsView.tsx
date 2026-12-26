@@ -363,8 +363,18 @@ export function NotificationsView({ onNavigate }: NotificationsViewProps) {
       notify('Informe um valor válido maior que zero.', 'error');
       return;
     }
-    const isCard = revTarget.startsWith('card:');
+    const isCard = revType !== 'transfer' && revTarget.startsWith('card:');
     const targetId = revTarget.replace(/^(card|acc):/, '');
+    if (revType === 'transfer') {
+      if (!targetId || !revToAcc) {
+        notify('Selecione a conta de origem e a conta de destino.', 'error');
+        return;
+      }
+      if (targetId === revToAcc) {
+        notify('Escolha contas diferentes para a transferência.', 'error');
+        return;
+      }
+    }
     setSavingReview(true);
     try {
       await importNotificationToLedger(
@@ -1260,7 +1270,21 @@ export function NotificationsView({ onNavigate }: NotificationsViewProps) {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setRevType(t)}
+                  onClick={() => {
+                    setRevType(t);
+                    if (t === 'transfer') {
+                      if (revTarget.startsWith('card:')) {
+                        setRevTarget(activeAccounts[0] ? `acc:${activeAccounts[0].id}` : '');
+                      }
+                      setRevCat('');
+                    } else {
+                      const expectedKind = t === 'income' ? 'income' : 'expense';
+                      const valid = categories.some(
+                        (c) => !c.archived && c.id === revCat && c.kind === expectedKind,
+                      );
+                      if (!valid) setRevCat('');
+                    }
+                  }}
                   className={`py-2 text-xs font-semibold rounded-md cursor-pointer ${
                     revType === t
                       ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-cyan-300 shadow-xs'

@@ -41,6 +41,7 @@ export function TransactionsView({ onEdit, onNew }: TransactionsViewProps) {
     cards,
     categories,
     transactions,
+    invoicePaymentTxIds,
     notify,
   } = useFinance();
 
@@ -98,14 +99,16 @@ export function TransactionsView({ onEdit, onNew }: TransactionsViewProps) {
   ]);
 
   const totals = useMemo(() => {
+    const filterByAccount = sourceFilter.startsWith('acc:');
     let inc = 0;
     let exp = 0;
     for (const tx of filtered) {
+      if (!filterByAccount && invoicePaymentTxIds.has(tx.id)) continue;
       if (tx.type === 'income') inc += tx.amount;
       else if (tx.type === 'expense') exp += tx.amount;
     }
     return { inc: roundMoney(inc), exp: roundMoney(exp), net: roundMoney(inc - exp) };
-  }, [filtered]);
+  }, [filtered, sourceFilter, invoicePaymentTxIds]);
 
   const handleToggle = async (tx: Transaction) => {
     if (!user) return;

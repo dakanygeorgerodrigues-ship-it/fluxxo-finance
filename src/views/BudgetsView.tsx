@@ -6,8 +6,10 @@ import { useFinance } from '../context/FinanceContext';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
 import { removeBudget, saveBudget } from '../lib/financeService';
 import {
+  computeBudgetProgress,
   formatCurrency,
   formatMonthLabel,
+  getCurrentMonthKey,
   getDaysInMonth,
   parseMoneyInput,
   roundMoney,
@@ -51,10 +53,10 @@ export function BudgetsView() {
         .filter((b) => b.month === selectedMonth)
         .map((b) => {
           const spent = spentTotals.get(b.categoryId) ?? 0;
-          const pct = b.limitAmount > 0 ? Math.round((spent / b.limitAmount) * 100) : 0;
-          return { ...b, spent, pct, cat: catMap.get(b.categoryId) };
+          const { pct, rawPct, over, warn } = computeBudgetProgress(spent, b.limitAmount, b.alertPercent);
+          return { ...b, spent, pct, rawPct, over, warn, cat: catMap.get(b.categoryId) };
         })
-        .sort((a, b) => b.pct - a.pct),
+        .sort((a, b) => b.rawPct - a.rawPct),
     [budgets, selectedMonth, spentTotals, catMap],
   );
 
@@ -68,12 +70,19 @@ export function BudgetsView() {
     const totalLimit = roundMoney(monthBudgets.reduce((a, b) => a + b.limitAmount, 0));
     const totalSpent = roundMoney(monthBudgets.reduce((a, b) => a + b.spent, 0));
     const daysTotal = getDaysInMonth(selectedMonth);
-    const today = new Date();
-    const isCurrentMonth =
-      selectedMonth === `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-    const remainingDays = isCurrentMonth ? Math.max(1, daysTotal - today.getDate() + 1) : daysTotal;
-    const availablePerDay = Math.max(0, (totalLimit - totalSpent) / remainingDays);
-    return { totalLimit, totalSpent, availablePerDay, remainingDays };
+    const currentMonth = getCurrentMonthKey();
+    const isCurrentMonth = selectedMonth === currentMonth;
+    const isPastMonth = selectedMonth < currentMonth;
+    const todayDate = new Date().getDate();
+    const remainingDays = isCurrentMonth
+      ? Math.max(1, daysTotal - todayDate + 1)
+      : isPastMonth
+        ? 0
+        : daysTotal;
+    const remainingTotal = roundMoney(totalLimit - totalSpent);
+    const availablePerDay =
+      remainingDays > 0 ? roundMoney(Math.max(0, remainingTotal / remainingDays)) : 0;
+    return { totalLimit, totalSpent, remainingTotal, availablePerDay, remainingDays, isPastMonth };
   }, [monthBudgets, selectedMonth]);
 
   const openCreate = () => {
@@ -106,6 +115,13 @@ export function BudgetsView() {
     }
     if (!Number.isFinite(lim) || lim <= 0) {
       setError('Informe um limite válido maior que zero.');
+      return;
+    }
+    const dup = monthBudgets.find(
+      (b) => b.categoryId === categoryId && (!editing || b.id !== editing.id),
+    );
+    if (dup) {
+      setError('Já existe um orçamento para esta categoria neste mês. Edite o existente.');
       return;
     }
     setSaving(true);
@@ -168,10 +184,22 @@ export function BudgetsView() {
           </div>
           <div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Disponível / dia ({summary.remainingDays}d)
+              {summary.isPastMonth
+                ? 'Saldo final do mês'
+                : `Disponível / dia (${summary.remainingDays}d)`}
             </p>
-            <p className="mt-1 font-mono text-lg font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
-              {formatCurrency(summary.availablePerDay, currency, hideBalances)}
+            <p
+              className={`mt-1 font-mono text-lg font-medium tabular-nums ${
+                summary.isPastMonth && summary.remainingTotal < 0
+                  ? 'text-rose-700 dark:text-rose-400'
+                  : 'text-emerald-700 dark:text-emerald-400'
+              }`}
+            >
+              {formatCurrency(
+                summary.isPastMonth ? summary.remainingTotal : summary.availablePerDay,
+                currency,
+                hideBalances,
+              )}
             </p>
           </div>
         </div>
@@ -216,8 +244,8 @@ export function BudgetsView() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {monthBudgets.map((b) => {
-            const over = b.pct >= 100;
-            const warn = b.pct >= b.alertPercent && !over;
+            const over = b.over;
+            const warn = b.warn;
             const remaining = roundMoney(b.limitAmount - b.spent);
             return (
               <div

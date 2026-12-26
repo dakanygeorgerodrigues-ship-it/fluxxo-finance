@@ -37,6 +37,7 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 import {
   addMonthsToDate,
   computeInvoiceMonth,
+  getTodayISO,
   roundMoney,
   safeId,
   shiftMonth,
@@ -72,6 +73,26 @@ function sanitizeSplits(splits: TransactionSplit[]): TransactionSplit[] {
       amount: Math.min(100000000, roundMoney(Number(s.amount))),
       subcategory: cleanStr(s.subcategory, 48),
     }));
+}
+
+function scaleSplitsForAmount(splits: TransactionSplit[], targetAmount: number): TransactionSplit[] {
+  if (splits.length === 0) return [];
+  const total = roundMoney(splits.reduce((acc, s) => acc + s.amount, 0));
+  if (total <= 0) return [];
+  const target = roundMoney(Math.max(0.01, targetAmount));
+  let allocated = 0;
+  const scaled = splits.map((s, idx) => {
+    const isLast = idx === splits.length - 1;
+    const amt = isLast
+      ? roundMoney(target - allocated)
+      : roundMoney((s.amount / total) * target);
+    allocated = roundMoney(allocated + Math.max(0, amt));
+    return {
+      ...s,
+      amount: Math.max(0, amt),
+    };
+  });
+  return scaled.filter((s) => s.amount > 0);
 }
 
 function sanitizeTags(tags: string[]): string[] {
@@ -368,28 +389,32 @@ export async function saveTransaction(
     instGroupId: string,
     instIndex: number,
     instTotal: number,
-  ) => ({
-    ownerId,
-    description: cleanStr(desc, 120),
-    amount: Math.max(0.01, Math.min(100000000, roundMoney(amount))),
-    type: input.type,
-    status,
-    date,
-    invoiceMonth,
-    accountId: card ? '' : cleanId(input.accountId),
-    toAccountId: input.type === 'transfer' ? cleanId(input.toAccountId) : '',
-    cardId: card ? cleanId(card.id) : '',
-    categoryId: input.type === 'transfer' ? '' : splits.length > 0 ? 'multi' : cleanId(input.categoryId),
-    subcategory: input.type === 'transfer' || splits.length > 0 ? '' : cleanStr(input.subcategory, 48),
-    splits: input.type === 'transfer' ? [] : splits,
-    tags,
-    recurrence: input.recurrence,
-    installmentGroupId: instGroupId,
-    installmentIndex: clampInt(instIndex, 0, 120),
-    installmentTotal: clampInt(instTotal, 0, 120),
-    notes: cleanStr(input.notes, 500),
-    attachmentUrl,
-  });
+    overrideSplits?: TransactionSplit[],
+  ) => {
+    const finalSplits = overrideSplits ?? splits;
+    return {
+      ownerId,
+      description: cleanStr(desc, 120),
+      amount: Math.max(0.01, Math.min(100000000, roundMoney(amount))),
+      type: input.type,
+      status,
+      date,
+      invoiceMonth,
+      accountId: card ? '' : cleanId(input.accountId),
+      toAccountId: input.type === 'transfer' ? cleanId(input.toAccountId) : '',
+      cardId: card ? cleanId(card.id) : '',
+      categoryId: input.type === 'transfer' ? '' : finalSplits.length > 0 ? 'multi' : cleanId(input.categoryId),
+      subcategory: input.type === 'transfer' || finalSplits.length > 0 ? '' : cleanStr(input.subcategory, 48),
+      splits: input.type === 'transfer' ? [] : finalSplits,
+      tags,
+      recurrence: input.recurrence,
+      installmentGroupId: instGroupId,
+      installmentIndex: clampInt(instIndex, 0, 120),
+      installmentTotal: clampInt(instTotal, 0, 120),
+      notes: cleanStr(input.notes, 500),
+      attachmentUrl,
+    };
+  };
 
   if (existing) {
     const path = `users/${uid}/transactions/${cleanId(existing.id)}`;
@@ -459,6 +484,10 @@ export async function saveTransaction(
         const amount = i === 0 ? firstRemainder : perInstallment;
         const txStatus: TransactionStatus =
           i === 0 ? (card ? 'pending' : input.status) : 'pending';
+        const txSplits =
+          input.type !== 'transfer' && splits.length > 0
+            ? scaleSplitsForAmount(splits, amount)
+            : [];
         const txId = safeId('tx');
         const payload = buildPayload(
           txDate,
@@ -469,6 +498,7 @@ export async function saveTransaction(
           groupId,
           i + 1,
           count,
+          txSplits,
         );
         batch.set(doc(db, colPath, txId), {
           ...payload,
@@ -484,7 +514,8 @@ export async function saveTransaction(
       for (let i = 0; i < repeatCount; i++) {
         const txDate = addMonthsToDate(input.date, i);
         const invMonth = card ? shiftMonth(baseInvoice, i) : '';
-        const txStatus: TransactionStatus = i === 0 ? input.status : 'pending';
+        const txStatus: TransactionStatus =
+          i === 0 ? (card ? 'pending' : input.status) : 'pending';
         const txId = safeId('tx');
         const payload = buildPayload(
           txDate,
@@ -799,7 +830,7 @@ export async function saveLoan(
     installmentAmount: Math.max(0.01, Math.min(100000000, roundMoney(data.installmentAmount))),
     totalInstallments: totalInst,
     paidInstallments: paidInst,
-    firstDueDate: /^\d{4}-\d{2}-\d{2}$/.test(data.firstDueDate) ? data.firstDueDate : new Date().toISOString().slice(0, 10),
+    firstDueDate: /^\d{4}-\d{2}-\d{2}$/.test(data.firstDueDate) ? data.firstDueDate : getTodayISO(),
     defaultAccountId: cleanId(data.defaultAccountId),
     color: cleanColor(data.color),
     notes: cleanStr(data.notes, 300),
@@ -990,7 +1021,7 @@ export async function createImportedNotification(
   const card = data.cardId ? cards.find((c) => c.id === data.cardId) : undefined;
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(data.date)
     ? data.date
-    : new Date().toISOString().slice(0, 10);
+    : getTodayISO();
   const safeAmount = Math.max(0.01, Math.min(100000000, roundMoney(data.amount)));
   const safeDesc = cleanStr(data.description, 120) || 'Lançamento importado';
   const safeFp = (data.fingerprint || notifId).replace(ID_CLEAN_RE, '').slice(0, 64) || notifId;

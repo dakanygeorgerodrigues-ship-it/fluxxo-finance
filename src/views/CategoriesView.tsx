@@ -63,7 +63,14 @@ export function CategoriesView() {
         .filter(Boolean);
       await saveCategory(
         user.uid,
-        { name: name.trim(), kind, color, icon, subcategories, archived: false },
+        {
+          name: name.trim(),
+          kind,
+          color,
+          icon,
+          subcategories,
+          archived: editing ? editing.archived : false,
+        },
         editing?.id,
       );
       notify(editing ? 'Categoria atualizada.' : 'Categoria criada.');

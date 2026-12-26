@@ -10,7 +10,14 @@ import type {
   Loan,
   Transaction,
 } from '../types/finance';
-import { addMonthsToDate, formatCurrency, getEffectiveMonth, getTodayISO, roundMoney } from './format';
+import {
+  addMonthsToDate,
+  computeBudgetProgress,
+  formatCurrency,
+  getEffectiveMonth,
+  getTodayISO,
+  roundMoney,
+} from './format';
 
 const SW_URL = '/sw.js';
 const NOTIFIED_KEY = 'fluxxo_notified_alerts_v2';
@@ -267,10 +274,9 @@ export function computeDueAlerts(params: {
     for (const b of budgets) {
       if (b.month !== currentMonth || b.limitAmount <= 0) continue;
       const spent = spentByCat.get(b.categoryId) ?? 0;
-      const pct = Math.round((spent / b.limitAmount) * 100);
-      if (pct >= b.alertPercent) {
+      const { pct, over, warn } = computeBudgetProgress(spent, b.limitAmount, b.alertPercent);
+      if (over || warn) {
         const catName = catMap.get(b.categoryId) || 'Categoria';
-        const over = pct >= 100;
         alerts.push({
           id: `bud_${b.id}_${over ? 'over' : 'warn'}`,
           kind: 'budget',

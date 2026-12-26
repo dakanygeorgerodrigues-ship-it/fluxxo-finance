@@ -82,7 +82,7 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
           initialBalance: bal,
           color,
           includeInTotal,
-          archived: false,
+          archived: editing ? editing.archived : false,
         },
         editing?.id,
       );
@@ -128,7 +128,7 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {accounts.length >= 2 && (
+          {accounts.filter((a) => !a.archived).length >= 2 && (
             <button
               type="button"
               onClick={() => onNewTransaction({ type: 'transfer' })}

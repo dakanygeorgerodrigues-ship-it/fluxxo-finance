@@ -68,7 +68,9 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
   // Pay invoice state
   const [payAccountId, setPayAccountId] = useState('');
   const [payDate, setPayDate] = useState(getTodayISO());
+  const [payError, setPayError] = useState('');
 
+  const activeAccounts = useMemo(() => accounts.filter((a) => !a.archived), [accounts]);
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
   useEffect(() => {
@@ -99,7 +101,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
     setLimitStr('5000,00');
     setClosingDay(20);
     setDueDay(28);
-    setDefaultAccountId(accounts[0]?.id || '');
+    setDefaultAccountId(activeAccounts[0]?.id || '');
     setColor('#0f172a');
     setError('');
     setModalOpen(true);
@@ -144,7 +146,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
           dueDay,
           defaultAccountId,
           color,
-          archived: false,
+          archived: editing ? editing.archived : false,
         },
         editing?.id,
       );
@@ -170,7 +172,16 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
 
   const handlePayInvoice = async (e: FormEvent) => {
     e.preventDefault();
-    if (!user || !activeCard || !payAccountId || invoiceTotal <= 0) return;
+    setPayError('');
+    if (!user || !activeCard || invoiceTotal <= 0) return;
+    if (!payAccountId) {
+      setPayError('Selecione uma conta para debitar a fatura.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(payDate)) {
+      setPayError('Informe uma data de pagamento válida.');
+      return;
+    }
     setSaving(true);
     try {
       await payCardInvoice(
@@ -185,7 +196,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
       notify('Fatura paga e debitada da conta.');
       setPayModalOpen(false);
     } catch (err) {
-      notify(formatUserFriendlyFirestoreError(err), 'error');
+      setPayError(formatUserFriendlyFirestoreError(err));
     } finally {
       setSaving(false);
     }
@@ -386,10 +397,15 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
                   ) : (
                     <button
                       type="button"
-                      disabled={invoiceTotal <= 0 || accounts.length === 0}
+                      disabled={invoiceTotal <= 0 || activeAccounts.length === 0}
                       onClick={() => {
-                        setPayAccountId(activeCard.defaultAccountId || accounts[0]?.id || '');
+                        setPayAccountId(
+                          activeAccounts.some((a) => a.id === activeCard.defaultAccountId)
+                            ? activeCard.defaultAccountId
+                            : activeAccounts[0]?.id || '',
+                        );
                         setPayDate(getTodayISO());
+                        setPayError('');
                         setPayModalOpen(true);
                       }}
                       className="px-4 py-2 text-xs font-semibold fluxo-gradient-btn rounded-lg disabled:opacity-50 cursor-pointer"
@@ -444,7 +460,14 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
                           </p>
                         </button>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono text-sm font-medium tabular-nums text-rose-700 dark:text-rose-400">
+                          <span
+                            className={`font-mono text-sm font-medium tabular-nums ${
+                              tx.type === 'income'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-rose-700 dark:text-rose-400'
+                            }`}
+                          >
+                            {tx.type === 'income' ? '+' : ''}
                             {formatCurrency(tx.amount, currency, hideBalances)}
                           </span>
                           <button
@@ -587,11 +610,16 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
               className={inputCls}
             >
               <option value="">Nenhuma</option>
-              {accounts.map((a) => (
+              {activeAccounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
               ))}
+              {defaultAccountId && !activeAccounts.some((a) => a.id === defaultAccountId) && (
+                <option value={defaultAccountId}>
+                  {accounts.find((a) => a.id === defaultAccountId)?.name || 'Conta arquivada'}
+                </option>
+              )}
             </select>
           </div>
           <div>
@@ -658,7 +686,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
               className={inputCls}
               required
             >
-              {accounts.map((a) => (
+              {activeAccounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
@@ -678,6 +706,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
               required
             />
           </div>
+          {payError && <p className="text-sm text-rose-700 dark:text-rose-400">{payError}</p>}
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
               type="button"

@@ -26,6 +26,7 @@ export function CalendarView({ onNewTransaction, onEditTransaction }: CalendarVi
     hideBalances,
     transactions,
     cards,
+    invoicePaymentTxIds,
     getCardInvoiceTotal,
     getCardInvoicePayment,
   } = useFinance();
@@ -61,7 +62,9 @@ export function CalendarView({ onNewTransaction, onEditTransaction }: CalendarVi
       if (!bucket) continue;
       bucket.txs.push(tx);
       if (tx.type === 'income') bucket.income = roundMoney(bucket.income + tx.amount);
-      if (tx.type === 'expense') bucket.expense = roundMoney(bucket.expense + tx.amount);
+      if (tx.type === 'expense' && !invoicePaymentTxIds.has(tx.id)) {
+        bucket.expense = roundMoney(bucket.expense + tx.amount);
+      }
     }
 
     for (const card of cards) {
@@ -79,7 +82,7 @@ export function CalendarView({ onNewTransaction, onEditTransaction }: CalendarVi
     }
 
     return map;
-  }, [transactions, cards, selectedMonth, daysInMonth, getCardInvoiceTotal, getCardInvoicePayment]);
+  }, [transactions, cards, selectedMonth, daysInMonth, invoicePaymentTxIds, getCardInvoiceTotal, getCardInvoicePayment]);
 
   const activeDayKey = selectedDay.startsWith(selectedMonth) ? selectedDay : `${selectedMonth}-01`;
   const activeDayData = dayMap.get(activeDayKey) ?? {

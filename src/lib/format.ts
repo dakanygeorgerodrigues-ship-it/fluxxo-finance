@@ -97,7 +97,10 @@ export function safeId(prefix = 'id'): string {
 }
 
 export function parseMoneyInput(raw: string): number {
-  const cleaned = raw.trim().replace(/\s/g, '');
+  const cleaned = raw
+    .trim()
+    .replace(/(?:R\$|US\$|BRL|EUR|€)/gi, '')
+    .replace(/\s/g, '');
   if (!cleaned) return NaN;
   // Support Brazilian "1.234,56" and standard "1234.56"
   if (cleaned.includes(',') && cleaned.includes('.')) {
@@ -106,7 +109,38 @@ export function parseMoneyInput(raw: string): number {
   if (cleaned.includes(',')) {
     return Number(cleaned.replace(',', '.'));
   }
+  // Brazilian thousands without decimals (e.g. "1.500" or "12.000")
+  if (/^-?\d{1,3}(?:\.\d{3})+$/.test(cleaned)) {
+    return Number(cleaned.replace(/\./g, ''));
+  }
   return Number(cleaned);
+}
+
+export function formatCompactAxisValue(v: number): string {
+  const num = Number(v) || 0;
+  const abs = Math.abs(num);
+  if (abs >= 1000) {
+    const k = num / 1000;
+    return `${abs % 1000 === 0 ? k.toFixed(0) : k.toFixed(1)}k`;
+  }
+  return String(Math.round(num));
+}
+
+export function computeBudgetProgress(
+  spent: number,
+  limitAmount: number,
+  alertPercent: number,
+): { pct: number; rawPct: number; over: boolean; warn: boolean } {
+  if (!Number.isFinite(limitAmount) || limitAmount <= 0) {
+    return { pct: 0, rawPct: 0, over: false, warn: false };
+  }
+  const safeSpent = roundMoney(Math.max(0, spent));
+  const safeLimit = roundMoney(limitAmount);
+  const rawPct = (safeSpent / safeLimit) * 100;
+  const over = safeSpent >= safeLimit;
+  const warn = !over && rawPct >= alertPercent;
+  const pct = over ? Math.round(rawPct) : Math.min(99, Math.round(rawPct));
+  return { pct, rawPct, over, warn };
 }
 
 export function getEffectiveMonth(tx: Transaction): string {

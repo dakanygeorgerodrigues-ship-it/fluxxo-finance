@@ -37,6 +37,7 @@ function computePriceInstallment(
   const r = monthlyRatePct / 100;
   if (r <= 0) return roundMoney(principal / months);
   const factor = Math.pow(1 + r, months);
+  if (!Number.isFinite(factor) || factor === 1) return roundMoney(principal / months);
   return roundMoney((principal * (r * factor)) / (factor - 1));
 }
 
@@ -71,6 +72,9 @@ export function LoansView() {
   const [payAmountStr, setPayAmountStr] = useState('');
   const [payDate, setPayDate] = useState(getTodayISO());
   const [recordInLedger, setRecordInLedger] = useState(true);
+  const [payError, setPayError] = useState('');
+
+  const activeAccounts = useMemo(() => accounts.filter((a) => !a.archived), [accounts]);
 
   const visibleLoans = useMemo(
     () =>
@@ -107,6 +111,7 @@ export function LoansView() {
     let totalToReceive = 0;
     let monthlyDebt = 0;
     for (const l of loans) {
+      if (l.archived) continue;
       const remainingCount = Math.max(0, l.totalInstallments - l.paidInstallments);
       const remainingAmt = roundMoney(remainingCount * l.installmentAmount);
       if (l.direction === 'taken') {
@@ -151,7 +156,7 @@ export function LoansView() {
     setInstallmentStr('');
     setAutoCalc(true);
     setFirstDueDate(getTodayISO());
-    setDefaultAccountId(accounts[0]?.id || '');
+    setDefaultAccountId(activeAccounts[0]?.id || '');
     setColor(COLOR_PALETTE[2]);
     setNotes('');
     setError('');
@@ -178,10 +183,15 @@ export function LoansView() {
   };
 
   const openPayModal = (loan: Loan) => {
-    setPayAccountId(loan.defaultAccountId || accounts[0]?.id || '');
+    setPayAccountId(
+      activeAccounts.some((a) => a.id === loan.defaultAccountId)
+        ? loan.defaultAccountId
+        : activeAccounts[0]?.id || '',
+    );
     setPayAmountStr(loan.installmentAmount.toFixed(2).replace('.', ','));
     setPayDate(getTodayISO());
-    setRecordInLedger(accounts.length > 0);
+    setRecordInLedger(activeAccounts.length > 0);
+    setPayError('');
     setPayModalOpen(true);
   };
 
@@ -228,10 +238,13 @@ export function LoansView() {
           defaultAccountId,
           color,
           notes: notes.trim(),
-          archived: false,
+          archived: editing ? editing.archived : false,
         },
         editing?.id,
       );
+      if (filterDir !== 'all' && filterDir !== direction) {
+        setFilterDir(direction);
+      }
       setSelectedLoanId(id);
       notify(editing ? 'Contrato atualizado.' : 'Empréstimo cadastrado.');
       setModalOpen(false);
@@ -244,9 +257,21 @@ export function LoansView() {
 
   const handlePayInstallment = async (e: FormEvent) => {
     e.preventDefault();
+    setPayError('');
     if (!user || !activeLoan) return;
     const amt = parseMoneyInput(payAmountStr);
-    if (!Number.isFinite(amt) || amt <= 0) return;
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setPayError('Informe um valor válido maior que zero.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(payDate)) {
+      setPayError('Informe uma data válida.');
+      return;
+    }
+    if (recordInLedger && !payAccountId) {
+      setPayError('Selecione uma conta para registrar no extrato.');
+      return;
+    }
     setSaving(true);
     try {
       await registerLoanInstallmentPayment(
@@ -265,7 +290,7 @@ export function LoansView() {
       );
       setPayModalOpen(false);
     } catch (err) {
-      notify(formatUserFriendlyFirestoreError(err), 'error');
+      setPayError(formatUserFriendlyFirestoreError(err));
     } finally {
       setSaving(false);
     }
@@ -399,7 +424,10 @@ export function LoansView() {
               const selected = activeLoan?.id === loan.id;
               const remainingCount = Math.max(0, loan.totalInstallments - loan.paidInstallments);
               const remainingAmt = roundMoney(remainingCount * loan.installmentAmount);
-              const pct = Math.min(100, Math.round((loan.paidInstallments / loan.totalInstallments) * 100));
+              const pct =
+                loan.totalInstallments > 0
+                  ? Math.min(100, Math.round((loan.paidInstallments / loan.totalInstallments) * 100))
+                  : 0;
               const isDebt = loan.direction === 'taken';
               return (
                 <button
@@ -838,11 +866,16 @@ export function LoansView() {
                 className={inputCls}
               >
                 <option value="">Nenhuma</option>
-                {accounts.map((a) => (
+                {activeAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
                 ))}
+                {defaultAccountId && !activeAccounts.some((a) => a.id === defaultAccountId) && (
+                  <option value={defaultAccountId}>
+                    {accounts.find((a) => a.id === defaultAccountId)?.name || 'Conta arquivada'}
+                  </option>
+                )}
               </select>
             </div>
           </div>
@@ -943,7 +976,7 @@ export function LoansView() {
             </div>
           </div>
 
-          {accounts.length > 0 && (
+          {activeAccounts.length > 0 && (
             <>
               <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input
@@ -967,7 +1000,7 @@ export function LoansView() {
                     className={inputCls}
                     required
                   >
-                    {accounts.map((a) => (
+                    {activeAccounts.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
                       </option>
@@ -977,6 +1010,8 @@ export function LoansView() {
               )}
             </>
           )}
+
+          {payError && <p className="text-sm text-rose-700 dark:text-rose-400">{payError}</p>}
 
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
