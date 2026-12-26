@@ -102,7 +102,7 @@ export async function ensureUserProfile(
       email: cleanStr(email || 'usuario@local.app', 160),
       birthDate: '',
       currency: 'BRL',
-      theme: 'light',
+      theme: 'dark',
       hideBalances: false,
       seededDemo: false,
     };

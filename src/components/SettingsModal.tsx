@@ -1,8 +1,9 @@
-import { AlertTriangle, RotateCcw, Trash2, User } from 'lucide-react';
+import { AlertTriangle, Moon, Palette, RotateCcw, Sun, Trash2, User } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
 import { Modal } from './Modal';
+import { ThemeCardGrid } from './ThemePicker';
 
 interface SettingsModalProps {
   open: boolean;
@@ -20,6 +21,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     goals,
     loans,
     importedNotifications,
+    theme,
+    toggleTheme,
     updateProfileDetails,
     resetAccountData,
     notify,
@@ -172,6 +175,37 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             </button>
           </div>
         </form>
+
+        {/* Appearance & Theme selector */}
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <Palette className="w-4 h-4 fluxo-accent-text" />
+              <span>Aparência e temas</span>
+            </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:brightness-95 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Moon className="w-3.5 h-3.5 fluxo-accent-text" />
+                  <span>Modo escuro</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-3.5 h-3.5 fluxo-accent-text" />
+                  <span>Modo claro</span>
+                </>
+              )}
+            </button>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Escolha a paleta de cores do Fluxxo. O modo escuro vem ativado por padrão.
+          </p>
+          <ThemeCardGrid />
+        </div>
 
         {/* Danger zone: Reset all data */}
         <div className="border-t border-slate-200 dark:border-slate-800 pt-6 space-y-3">

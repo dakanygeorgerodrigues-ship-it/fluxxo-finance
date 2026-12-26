@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="dark" data-color-theme="emerald">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,7 +9,24 @@
     <meta property="og:description" content="Gerenciador financeiro pessoal completo com controle de contas, lançamentos fixos e parcelados, cartões de crédito, faturas, empréstimos, alertas de vencimento e importação de notificações." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0b1324" />
+    <meta name="theme-color" content="#060e1a" />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('fluxo_theme') || localStorage.getItem('rumo_theme');
+          if (mode === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+          var palette = localStorage.getItem('fluxxo_color_theme');
+          var allowed = ['emerald', 'aurora', 'sunset', 'ocean', 'graphite', 'mint'];
+          if (palette && allowed.indexOf(palette) !== -1) {
+            document.documentElement.setAttribute('data-color-theme', palette);
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

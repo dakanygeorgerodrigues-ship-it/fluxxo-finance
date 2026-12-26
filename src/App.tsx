@@ -30,6 +30,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginView } from './components/LoginView';
 import { SettingsModal } from './components/SettingsModal';
+import { ThemePickerButton } from './components/ThemePicker';
 import { TransactionModal } from './components/TransactionModal';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { formatUserFriendlyFirestoreError } from './lib/firebase';
@@ -568,7 +569,7 @@ function DashboardShell() {
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 hover:bg-slate-100/80 dark:hover:text-slate-100 dark:hover:bg-slate-800/60'
                   }`}
                 >
-                  <span className={active ? 'text-teal-700 dark:text-cyan-300' : 'text-slate-400 dark:text-slate-500'}>
+                  <span className={active ? 'fluxo-accent-text' : 'text-slate-400 dark:text-slate-500'}>
                     {item.icon}
                   </span>
                   <span className="truncate flex-1 text-left">{item.label}</span>
@@ -606,6 +607,7 @@ function DashboardShell() {
               >
                 {hideBalances ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
               </button>
+              <ThemePickerButton placement="top-right" />
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -783,7 +785,7 @@ function DashboardShell() {
               onClick={() => setView(item.id)}
               className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
                 active
-                  ? 'text-teal-700 dark:text-cyan-300'
+                  ? 'fluxo-accent-text'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
@@ -797,7 +799,7 @@ function DashboardShell() {
           onClick={() => setSidebarOpen(true)}
           className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
             ['loans', 'notifications', 'calendar', 'reports', 'budgets', 'goals', 'categories'].includes(view)
-              ? 'text-teal-700 dark:text-cyan-300'
+              ? 'fluxo-accent-text'
               : 'text-slate-500 dark:text-slate-400'
           }`}
         >

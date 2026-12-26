@@ -7,6 +7,238 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* ============================================================
+   Fluxxo selectable color themes (Esmeralda Neon default)
+   ============================================================ */
+:root,
+[data-color-theme="emerald"] {
+  --theme-grad-1: #10B981;
+  --theme-grad-2: #06B6D4;
+  --theme-grad-3: #0284C7;
+  --theme-btn-text: #FFFFFF;
+  --theme-btn-shadow: rgba(6, 182, 212, 0.45);
+  --theme-text-light-1: #047857;
+  --theme-text-light-2: #0E7490;
+  --theme-text-light-3: #0369A1;
+  --theme-text-dark-1: #34D399;
+  --theme-text-dark-2: #22D3EE;
+  --theme-text-dark-3: #38BDF8;
+  --theme-accent: #22D3EE;
+  --theme-accent-light: #0E7490;
+  --theme-bg-light: #F4F7FB;
+  --theme-bg-dark: #060E1A;
+  --theme-card-dark: #0D192B;
+  --theme-card-nested-dark: #091221;
+  --theme-border-dark: #1A2B45;
+  --theme-header-dark: rgba(6, 14, 26, 0.86);
+  --theme-sidebar-dark: rgba(9, 18, 33, 0.94);
+  --theme-glow-1: rgba(16, 185, 129, 0.14);
+  --theme-glow-2: rgba(2, 132, 199, 0.15);
+  --theme-glow-3: rgba(6, 182, 212, 0.08);
+  --theme-glow-light-1: rgba(16, 185, 129, 0.08);
+  --theme-glow-light-2: rgba(2, 132, 199, 0.09);
+  --theme-glow-light-3: rgba(6, 182, 212, 0.06);
+  --theme-nav-bg-light: rgba(16, 185, 129, 0.13);
+  --theme-nav-bg-light-2: rgba(6, 182, 212, 0.11);
+  --theme-nav-ring-light: rgba(13, 148, 136, 0.24);
+  --theme-nav-bg-dark: rgba(16, 185, 129, 0.2);
+  --theme-nav-bg-dark-2: rgba(6, 182, 212, 0.18);
+  --theme-nav-ring-dark: rgba(34, 211, 238, 0.28);
+  --theme-hero-border: rgba(34, 211, 238, 0.24);
+  --theme-hero-glow-1: rgba(16, 185, 129, 0.26);
+  --theme-hero-glow-2: rgba(2, 132, 199, 0.28);
+}
+
+[data-color-theme="aurora"] {
+  --theme-grad-1: #7C3AED;
+  --theme-grad-2: #C026D3;
+  --theme-grad-3: #EC4899;
+  --theme-btn-text: #FFFFFF;
+  --theme-btn-shadow: rgba(192, 38, 211, 0.48);
+  --theme-text-light-1: #6D28D9;
+  --theme-text-light-2: #A21CAF;
+  --theme-text-light-3: #BE185D;
+  --theme-text-dark-1: #A78BFA;
+  --theme-text-dark-2: #E879F9;
+  --theme-text-dark-3: #F472B6;
+  --theme-accent: #D946EF;
+  --theme-accent-light: #A21CAF;
+  --theme-bg-light: #F7F3FB;
+  --theme-bg-dark: #0B0714;
+  --theme-card-dark: #150E24;
+  --theme-card-nested-dark: #100A1C;
+  --theme-border-dark: #2A1D45;
+  --theme-header-dark: rgba(11, 7, 20, 0.86);
+  --theme-sidebar-dark: rgba(16, 10, 28, 0.94);
+  --theme-glow-1: rgba(124, 58, 237, 0.16);
+  --theme-glow-2: rgba(236, 72, 153, 0.13);
+  --theme-glow-3: rgba(192, 38, 211, 0.09);
+  --theme-glow-light-1: rgba(124, 58, 237, 0.08);
+  --theme-glow-light-2: rgba(236, 72, 153, 0.07);
+  --theme-glow-light-3: rgba(192, 38, 211, 0.05);
+  --theme-nav-bg-light: rgba(124, 58, 237, 0.12);
+  --theme-nav-bg-light-2: rgba(236, 72, 153, 0.1);
+  --theme-nav-ring-light: rgba(162, 28, 175, 0.24);
+  --theme-nav-bg-dark: rgba(124, 58, 237, 0.22);
+  --theme-nav-bg-dark-2: rgba(236, 72, 153, 0.18);
+  --theme-nav-ring-dark: rgba(217, 70, 239, 0.3);
+  --theme-hero-border: rgba(217, 70, 239, 0.26);
+  --theme-hero-glow-1: rgba(124, 58, 237, 0.28);
+  --theme-hero-glow-2: rgba(236, 72, 153, 0.26);
+}
+
+[data-color-theme="sunset"] {
+  --theme-grad-1: #F59E0B;
+  --theme-grad-2: #F97316;
+  --theme-grad-3: #EF4444;
+  --theme-btn-text: #1A0B02;
+  --theme-btn-shadow: rgba(249, 115, 22, 0.45);
+  --theme-text-light-1: #B45309;
+  --theme-text-light-2: #C2410C;
+  --theme-text-light-3: #B91C1C;
+  --theme-text-dark-1: #FCD34D;
+  --theme-text-dark-2: #FB923C;
+  --theme-text-dark-3: #F87171;
+  --theme-accent: #FBBF24;
+  --theme-accent-light: #B45309;
+  --theme-bg-light: #FBF6F1;
+  --theme-bg-dark: #140B07;
+  --theme-card-dark: #21130D;
+  --theme-card-nested-dark: #180D09;
+  --theme-border-dark: #3B2318;
+  --theme-header-dark: rgba(20, 11, 7, 0.86);
+  --theme-sidebar-dark: rgba(25, 14, 9, 0.94);
+  --theme-glow-1: rgba(245, 158, 11, 0.14);
+  --theme-glow-2: rgba(239, 68, 68, 0.13);
+  --theme-glow-3: rgba(249, 115, 22, 0.09);
+  --theme-glow-light-1: rgba(245, 158, 11, 0.09);
+  --theme-glow-light-2: rgba(239, 68, 68, 0.07);
+  --theme-glow-light-3: rgba(249, 115, 22, 0.05);
+  --theme-nav-bg-light: rgba(245, 158, 11, 0.15);
+  --theme-nav-bg-light-2: rgba(249, 115, 22, 0.11);
+  --theme-nav-ring-light: rgba(194, 65, 12, 0.25);
+  --theme-nav-bg-dark: rgba(245, 158, 11, 0.2);
+  --theme-nav-bg-dark-2: rgba(239, 68, 68, 0.16);
+  --theme-nav-ring-dark: rgba(251, 191, 36, 0.3);
+  --theme-hero-border: rgba(251, 191, 36, 0.24);
+  --theme-hero-glow-1: rgba(245, 158, 11, 0.24);
+  --theme-hero-glow-2: rgba(239, 68, 68, 0.22);
+}
+
+[data-color-theme="ocean"] {
+  --theme-grad-1: #2563EB;
+  --theme-grad-2: #0EA5E9;
+  --theme-grad-3: #2DD4BF;
+  --theme-btn-text: #FFFFFF;
+  --theme-btn-shadow: rgba(14, 165, 233, 0.45);
+  --theme-text-light-1: #1D4ED8;
+  --theme-text-light-2: #0369A1;
+  --theme-text-light-3: #0F766E;
+  --theme-text-dark-1: #60A5FA;
+  --theme-text-dark-2: #38BDF8;
+  --theme-text-dark-3: #5EEAD4;
+  --theme-accent: #38BDF8;
+  --theme-accent-light: #0369A1;
+  --theme-bg-light: #F2F7FC;
+  --theme-bg-dark: #050C17;
+  --theme-card-dark: #0B172A;
+  --theme-card-nested-dark: #081120;
+  --theme-border-dark: #182C4A;
+  --theme-header-dark: rgba(5, 12, 23, 0.86);
+  --theme-sidebar-dark: rgba(8, 17, 32, 0.94);
+  --theme-glow-1: rgba(37, 99, 235, 0.16);
+  --theme-glow-2: rgba(45, 212, 191, 0.11);
+  --theme-glow-3: rgba(14, 165, 233, 0.1);
+  --theme-glow-light-1: rgba(37, 99, 235, 0.08);
+  --theme-glow-light-2: rgba(45, 212, 191, 0.08);
+  --theme-glow-light-3: rgba(14, 165, 233, 0.06);
+  --theme-nav-bg-light: rgba(37, 99, 235, 0.11);
+  --theme-nav-bg-light-2: rgba(14, 165, 233, 0.1);
+  --theme-nav-ring-light: rgba(3, 105, 161, 0.24);
+  --theme-nav-bg-dark: rgba(37, 99, 235, 0.22);
+  --theme-nav-bg-dark-2: rgba(45, 212, 191, 0.16);
+  --theme-nav-ring-dark: rgba(56, 189, 248, 0.28);
+  --theme-hero-border: rgba(56, 189, 248, 0.24);
+  --theme-hero-glow-1: rgba(37, 99, 235, 0.28);
+  --theme-hero-glow-2: rgba(45, 212, 191, 0.22);
+}
+
+[data-color-theme="graphite"] {
+  --theme-grad-1: #EAB308;
+  --theme-grad-2: #FDE047;
+  --theme-grad-3: #CA8A04;
+  --theme-btn-text: #141105;
+  --theme-btn-shadow: rgba(234, 179, 8, 0.36);
+  --theme-text-light-1: #854D0E;
+  --theme-text-light-2: #A16207;
+  --theme-text-light-3: #713F12;
+  --theme-text-dark-1: #FDE047;
+  --theme-text-dark-2: #FACC15;
+  --theme-text-dark-3: #EAB308;
+  --theme-accent: #FACC15;
+  --theme-accent-light: #854D0E;
+  --theme-bg-light: #F7F6F1;
+  --theme-bg-dark: #0A0A0C;
+  --theme-card-dark: #151519;
+  --theme-card-nested-dark: #0F0F13;
+  --theme-border-dark: #2A2A32;
+  --theme-header-dark: rgba(10, 10, 12, 0.88);
+  --theme-sidebar-dark: rgba(14, 14, 17, 0.95);
+  --theme-glow-1: rgba(234, 179, 8, 0.11);
+  --theme-glow-2: rgba(202, 138, 4, 0.09);
+  --theme-glow-3: rgba(253, 224, 71, 0.05);
+  --theme-glow-light-1: rgba(234, 179, 8, 0.09);
+  --theme-glow-light-2: rgba(202, 138, 4, 0.07);
+  --theme-glow-light-3: rgba(253, 224, 71, 0.05);
+  --theme-nav-bg-light: rgba(234, 179, 8, 0.16);
+  --theme-nav-bg-light-2: rgba(202, 138, 4, 0.1);
+  --theme-nav-ring-light: rgba(133, 77, 14, 0.28);
+  --theme-nav-bg-dark: rgba(234, 179, 8, 0.16);
+  --theme-nav-bg-dark-2: rgba(202, 138, 4, 0.12);
+  --theme-nav-ring-dark: rgba(250, 204, 21, 0.3);
+  --theme-hero-border: rgba(250, 204, 21, 0.24);
+  --theme-hero-glow-1: rgba(234, 179, 8, 0.2);
+  --theme-hero-glow-2: rgba(202, 138, 4, 0.18);
+}
+
+[data-color-theme="mint"] {
+  --theme-grad-1: #34D399;
+  --theme-grad-2: #60A5FA;
+  --theme-grad-3: #A78BFA;
+  --theme-btn-text: #0B1020;
+  --theme-btn-shadow: rgba(96, 165, 250, 0.42);
+  --theme-text-light-1: #047857;
+  --theme-text-light-2: #1D4ED8;
+  --theme-text-light-3: #6D28D9;
+  --theme-text-dark-1: #6EE7B7;
+  --theme-text-dark-2: #93C5FD;
+  --theme-text-dark-3: #C4B5FD;
+  --theme-accent: #818CF8;
+  --theme-accent-light: #4F46E5;
+  --theme-bg-light: #F3F6FC;
+  --theme-bg-dark: #0B0F19;
+  --theme-card-dark: #131A2B;
+  --theme-card-nested-dark: #0E1422;
+  --theme-border-dark: #242F4B;
+  --theme-header-dark: rgba(11, 15, 25, 0.86);
+  --theme-sidebar-dark: rgba(14, 20, 34, 0.94);
+  --theme-glow-1: rgba(52, 211, 153, 0.12);
+  --theme-glow-2: rgba(167, 139, 250, 0.14);
+  --theme-glow-3: rgba(96, 165, 250, 0.1);
+  --theme-glow-light-1: rgba(52, 211, 153, 0.09);
+  --theme-glow-light-2: rgba(167, 139, 250, 0.08);
+  --theme-glow-light-3: rgba(96, 165, 250, 0.07);
+  --theme-nav-bg-light: rgba(52, 211, 153, 0.14);
+  --theme-nav-bg-light-2: rgba(167, 139, 250, 0.12);
+  --theme-nav-ring-light: rgba(79, 70, 229, 0.24);
+  --theme-nav-bg-dark: rgba(52, 211, 153, 0.18);
+  --theme-nav-bg-dark-2: rgba(167, 139, 250, 0.18);
+  --theme-nav-ring-dark: rgba(129, 140, 248, 0.3);
+  --theme-hero-border: rgba(129, 140, 248, 0.26);
+  --theme-hero-glow-1: rgba(52, 211, 153, 0.22);
+  --theme-hero-glow-2: rgba(167, 139, 250, 0.24);
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -22,44 +254,63 @@
   }
 
   *:focus-visible {
-    outline: 2px solid #0891b2;
+    outline: 2px solid var(--theme-accent-light);
     outline-offset: 2px;
   }
 
   .dark *:focus-visible {
-    outline-color: #22d3ee;
+    outline-color: var(--theme-accent);
   }
 }
 
-/* Fluxo brand gradient & atmospheric canvas tokens */
+/* Themed dark-mode cards, nested inputs, and subtle borders across every view */
+.dark .dark\:bg-slate-900 {
+  background-color: var(--theme-card-dark);
+}
+
+.dark .dark\:bg-slate-950 {
+  background-color: var(--theme-card-nested-dark);
+}
+
+.dark .dark\:border-slate-800,
+.dark .dark\:border-slate-800\/80 {
+  border-color: var(--theme-border-dark);
+}
+
+/* Fluxxo themed surfaces & gradient tokens */
 .fluxo-canvas-bg {
-  background-color: #f4f7fb;
+  background-color: var(--theme-bg-light);
   background-image:
-    radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 48%),
-    radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.09) 0px, transparent 50%),
-    radial-gradient(at 85% 100%, rgba(6, 182, 212, 0.06) 0px, transparent 45%);
+    radial-gradient(at 0% 0%, var(--theme-glow-light-1) 0px, transparent 48%),
+    radial-gradient(at 100% 0%, var(--theme-glow-light-2) 0px, transparent 50%),
+    radial-gradient(at 85% 100%, var(--theme-glow-light-3) 0px, transparent 45%);
   background-attachment: fixed;
 }
 
 .dark .fluxo-canvas-bg {
-  background-color: #070d19;
+  background-color: var(--theme-bg-dark);
   background-image:
-    radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.13) 0px, transparent 46%),
-    radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.14) 0px, transparent 48%),
-    radial-gradient(at 60% 100%, rgba(6, 182, 212, 0.08) 0px, transparent 50%);
+    radial-gradient(at 0% 0%, var(--theme-glow-1) 0px, transparent 46%),
+    radial-gradient(at 100% 0%, var(--theme-glow-2) 0px, transparent 48%),
+    radial-gradient(at 60% 100%, var(--theme-glow-3) 0px, transparent 50%);
   background-attachment: fixed;
 }
 
 .fluxo-gradient-btn {
-  background-image: linear-gradient(135deg, #059669 0%, #0891b2 55%, #0284c7 100%);
-  color: #ffffff;
-  box-shadow: 0 6px 18px -8px rgba(8, 145, 178, 0.55);
+  background-image: linear-gradient(
+    135deg,
+    var(--theme-grad-1) 0%,
+    var(--theme-grad-2) 55%,
+    var(--theme-grad-3) 100%
+  );
+  color: var(--theme-btn-text);
+  box-shadow: 0 6px 18px -8px var(--theme-btn-shadow);
   transition: filter 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .fluxo-gradient-btn:hover:not(:disabled) {
   filter: brightness(1.07);
-  box-shadow: 0 10px 24px -10px rgba(6, 182, 212, 0.65);
+  box-shadow: 0 10px 24px -10px var(--theme-btn-shadow);
 }
 
 .fluxo-gradient-btn:active:not(:disabled) {
@@ -68,40 +319,71 @@
 }
 
 .fluxo-gradient-text {
-  background-image: linear-gradient(135deg, #047857 0%, #0e7490 55%, #0369a1 100%);
+  background-image: linear-gradient(
+    135deg,
+    var(--theme-text-light-1) 0%,
+    var(--theme-text-light-2) 55%,
+    var(--theme-text-light-3) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .dark .fluxo-gradient-text {
-  background-image: linear-gradient(135deg, #34d399 0%, #22d3ee 55%, #38bdf8 100%);
+  background-image: linear-gradient(
+    135deg,
+    var(--theme-text-dark-1) 0%,
+    var(--theme-text-dark-2) 55%,
+    var(--theme-text-dark-3) 100%
+  );
+}
+
+.fluxo-accent-text {
+  color: var(--theme-accent-light);
+}
+
+.dark .fluxo-accent-text {
+  color: var(--theme-accent);
 }
 
 .fluxo-gradient-bar {
-  background-image: linear-gradient(90deg, #10b981 0%, #06b6d4 58%, #0284c7 100%);
+  background-image: linear-gradient(
+    90deg,
+    var(--theme-grad-1) 0%,
+    var(--theme-grad-2) 55%,
+    var(--theme-grad-3) 100%
+  );
 }
 
 .fluxo-nav-active {
-  background-image: linear-gradient(90deg, rgba(16, 185, 129, 0.14) 0%, rgba(14, 165, 233, 0.12) 100%);
-  color: #0f766e;
-  box-shadow: inset 0 0 0 1px rgba(13, 148, 136, 0.22);
+  background-image: linear-gradient(
+    90deg,
+    var(--theme-nav-bg-light) 0%,
+    var(--theme-nav-bg-light-2) 100%
+  );
+  color: var(--theme-accent-light);
+  box-shadow: inset 0 0 0 1px var(--theme-nav-ring-light);
 }
 
 .dark .fluxo-nav-active {
-  background-image: linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(14, 165, 233, 0.2) 100%);
-  color: #67e8f9;
-  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.26);
+  background-image: linear-gradient(
+    90deg,
+    var(--theme-nav-bg-dark) 0%,
+    var(--theme-nav-bg-dark-2) 100%
+  );
+  color: var(--theme-accent);
+  box-shadow: inset 0 0 0 1px var(--theme-nav-ring-dark);
 }
 
 .fluxo-hero-surface {
-  background-color: #0b1324;
+  background-color: var(--theme-card-dark);
   background-image:
-    radial-gradient(circle at 12% 18%, rgba(16, 185, 129, 0.28) 0%, transparent 52%),
-    radial-gradient(circle at 88% 82%, rgba(14, 165, 233, 0.30) 0%, transparent 55%),
-    linear-gradient(145deg, #0b1324 0%, #0d1a2f 52%, #0a1426 100%);
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  box-shadow: 0 14px 34px -18px rgba(6, 182, 212, 0.45);
+    radial-gradient(circle at 12% 18%, var(--theme-hero-glow-1) 0%, transparent 52%),
+    radial-gradient(circle at 88% 82%, var(--theme-hero-glow-2) 0%, transparent 55%),
+    linear-gradient(145deg, var(--theme-bg-dark) 0%, var(--theme-card-dark) 52%, var(--theme-bg-dark) 100%);
+  border: 1px solid var(--theme-hero-border);
+  box-shadow: 0 14px 34px -18px var(--theme-btn-shadow);
 }
 
 .fluxo-header-surface {
@@ -110,7 +392,7 @@
 }
 
 .dark .fluxo-header-surface {
-  background-color: rgba(11, 19, 36, 0.84);
+  background-color: var(--theme-header-dark);
   backdrop-filter: blur(12px);
 }
 
@@ -120,7 +402,7 @@
 }
 
 .dark .fluxo-sidebar-surface {
-  background-color: rgba(11, 19, 36, 0.92);
+  background-color: var(--theme-sidebar-dark);
   backdrop-filter: blur(10px);
 }
 

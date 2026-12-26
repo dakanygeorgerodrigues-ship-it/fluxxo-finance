@@ -41,6 +41,12 @@ import {
   registerServiceWorker,
   saveSnoozedAlertIds,
 } from '../lib/notifications';
+import {
+  applyColorTheme,
+  getStoredColorTheme,
+  saveColorTheme,
+  type ColorThemeId,
+} from '../lib/themes';
 import type {
   Account,
   AppView,
@@ -83,6 +89,8 @@ interface FinanceContextValue {
   setSelectedMonth: (month: string) => void;
   currency: CurrencyCode;
   theme: ThemeMode;
+  colorTheme: ColorThemeId;
+  setColorTheme: (id: ColorThemeId) => void;
   hideBalances: boolean;
   toggleTheme: () => void;
   toggleHideBalances: () => void;
@@ -152,11 +160,17 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('fluxo_theme') || localStorage.getItem('rumo_theme');
-    return saved === 'dark' ? 'dark' : 'light';
+    return saved === 'light' ? 'light' : 'dark';
   });
+  const [colorTheme, setColorThemeState] = useState<ColorThemeId>(() => getStoredColorTheme());
   const [hideBalances, setHideBalances] = useState<boolean>(false);
   const [currency, setCurrencyState] = useState<CurrencyCode>('BRL');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const setColorTheme = useCallback((id: ColorThemeId) => {
+    setColorThemeState(id);
+    saveColorTheme(id);
+  }, []);
 
   const notify = useCallback((text: string, tone: 'success' | 'error' | 'info' = 'success') => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -170,7 +184,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Sync Tailwind v4 class-based dark mode
+  // Sync Tailwind v4 class-based dark mode and selected color theme
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -179,7 +193,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       root.classList.remove('dark');
     }
     localStorage.setItem('fluxo_theme', theme);
-  }, [theme]);
+    applyColorTheme(colorTheme, theme);
+  }, [theme, colorTheme]);
 
   // Auth listener
   useEffect(() => {
@@ -210,7 +225,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           nextUser.email || '',
         );
         setProfile(loadedProfile);
-        setTheme(loadedProfile.theme === 'dark' ? 'dark' : 'light');
+        setTheme(loadedProfile.theme === 'light' ? 'light' : 'dark');
         setHideBalances(Boolean(loadedProfile.hideBalances));
         setCurrencyState(loadedProfile.currency || 'BRL');
       } catch (error) {
@@ -687,6 +702,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       setSelectedMonth,
       currency,
       theme,
+      colorTheme,
+      setColorTheme,
       hideBalances,
       toggleTheme,
       toggleHideBalances,
@@ -737,6 +754,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       selectedMonth,
       currency,
       theme,
+      colorTheme,
+      setColorTheme,
       hideBalances,
       toggleTheme,
       toggleHideBalances,
