@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Modal } from '../components/Modal';
+import { MoneyInput } from '../components/MoneyInput';
 import { useFinance } from '../context/FinanceContext';
 import { CARD_BRAND_LABELS, COLOR_PALETTE } from '../lib/defaults';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
@@ -21,9 +22,11 @@ import {
 import {
   formatCurrency,
   formatDateBR,
+  formatMoneyInput,
   formatMonthLabel,
   getTodayISO,
   parseMoneyInput,
+  roundMoney,
 } from '../lib/format';
 import type { CardBrand, CreditCard, Transaction, TransactionType } from '../types/finance';
 
@@ -57,7 +60,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
   const [name, setName] = useState('');
   const [brand, setBrand] = useState<CardBrand>('mastercard');
   const [lastFour, setLastFour] = useState('');
-  const [limitStr, setLimitStr] = useState('5000,00');
+  const [limitStr, setLimitStr] = useState('');
   const [closingDay, setClosingDay] = useState(20);
   const [dueDay, setDueDay] = useState(28);
   const [defaultAccountId, setDefaultAccountId] = useState('');
@@ -98,7 +101,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
     setName('');
     setBrand('mastercard');
     setLastFour('');
-    setLimitStr('5000,00');
+    setLimitStr('');
     setClosingDay(20);
     setDueDay(28);
     setDefaultAccountId(activeAccounts[0]?.id || '');
@@ -112,7 +115,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
     setName(card.name);
     setBrand(card.brand);
     setLastFour(card.lastFour);
-    setLimitStr(card.limitAmount.toFixed(2).replace('.', ','));
+    setLimitStr(formatMoneyInput(card.limitAmount, { clearOnZero: true }));
     setClosingDay(card.closingDay);
     setDueDay(card.dueDay);
     setDefaultAccountId(card.defaultAccountId);
@@ -128,7 +131,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
       setError('Informe o nome do cartão.');
       return;
     }
-    const lim = parseMoneyInput(limitStr);
+    const lim = limitStr.trim() === '' ? 0 : parseMoneyInput(limitStr);
     if (!Number.isFinite(lim) || lim < 0) {
       setError('Informe um limite válido.');
       return;
@@ -141,7 +144,7 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
           name: name.trim(),
           brand,
           lastFour: lastFour.replace(/\D/g, '').slice(0, 4),
-          limitAmount: lim,
+          limitAmount: roundMoney(lim),
           closingDay,
           dueDay,
           defaultAccountId,
@@ -558,13 +561,13 @@ export function CardsView({ onNewTransaction, onEditTransaction }: CardsViewProp
               <label htmlFor="card-limit" className={labelCls}>
                 Limite total
               </label>
-              <input
+              <MoneyInput
                 id="card-limit"
-                type="text"
-                inputMode="decimal"
                 value={limitStr}
-                onChange={(e) => setLimitStr(e.target.value)}
-                className={`${inputCls} font-mono tabular-nums`}
+                onChange={setLimitStr}
+                currency={currency}
+                placeholder="5.000,00"
+                clearOnZero
                 required
               />
             </div>

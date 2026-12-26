@@ -7,6 +7,7 @@ import { saveTransaction } from '../lib/financeService';
 import {
   computeInvoiceMonth,
   formatCurrency,
+  formatMoneyInput,
   formatMonthLabel,
   getTodayISO,
   parseMoneyInput,
@@ -20,6 +21,7 @@ import type {
   TransactionType,
 } from '../types/finance';
 import { Modal } from './Modal';
+import { MoneyInput } from './MoneyInput';
 
 interface TransactionModalProps {
   open: boolean;
@@ -124,7 +126,7 @@ export function TransactionModal({
     if (editing) {
       setType(editing.type);
       setDescription(editing.description);
-      setAmountStr(editing.amount.toFixed(2).replace('.', ','));
+      setAmountStr(formatMoneyInput(editing.amount));
       setDate(editing.date);
       setStatus(editing.status);
       setPaymentMode(editing.cardId ? 'card' : 'account');
@@ -138,7 +140,7 @@ export function TransactionModal({
         setSplits(
           editing.splits.map((s) => ({
             categoryId: s.categoryId,
-            amountStr: s.amount.toFixed(2).replace('.', ','),
+            amountStr: formatMoneyInput(s.amount),
             subcategory: s.subcategory,
           })),
         );
@@ -193,11 +195,19 @@ export function TransactionModal({
     if (!user) return;
     setError('');
 
+    const willReparcelWithGroupTotal = Boolean(
+      editing &&
+        isEditingSeries &&
+        installments !== editing.installmentTotal &&
+        reparcelAmountMode === 'groupTotal' &&
+        existingGroupTotal > 0,
+    );
+
     if (!description.trim()) {
       setError('Informe uma descrição.');
       return;
     }
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+    if (!willReparcelWithGroupTotal && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)) {
       setError('Informe um valor válido maior que zero.');
       return;
     }
@@ -239,9 +249,13 @@ export function TransactionModal({
         setError('Preencha categoria e valor válido em todas as divisões.');
         return;
       }
-      if (Math.abs(splitsSum - roundMoney(parsedAmount)) > 0.009) {
+      const targetSplitTotal =
+        willReparcelWithGroupTotal && !Number.isFinite(parsedAmount)
+          ? splitsSum
+          : roundMoney(parsedAmount);
+      if (Math.abs(splitsSum - targetSplitTotal) > 0.009) {
         setError(
-          `A soma das divisões (${formatCurrency(splitsSum, currency)}) precisa ser igual ao total (${formatCurrency(parsedAmount, currency)}).`,
+          `A soma das divisões (${formatCurrency(splitsSum, currency)}) precisa ser igual ao total (${formatCurrency(targetSplitTotal, currency)}).`,
         );
         return;
       }
@@ -283,11 +297,15 @@ export function TransactionModal({
           : 'pending'
         : status;
 
+      const finalAmount = willReparcelSeries
+        ? roundMoney(effectiveTotalAmount)
+        : roundMoney(parsedAmount);
+
       await saveTransaction(
         user.uid,
         {
           description: description.trim(),
-          amount: willReparcelSeries ? effectiveTotalAmount : parsedAmount,
+          amount: finalAmount,
           type,
           status: nextStatus,
           date,
@@ -342,8 +360,8 @@ export function TransactionModal({
       const half = Number.isFinite(parsedAmount) && parsedAmount > 0 ? roundMoney(parsedAmount / 2) : 0;
       const rest = Number.isFinite(parsedAmount) && parsedAmount > 0 ? roundMoney(parsedAmount - half) : 0;
       setSplits([
-        { categoryId: first, amountStr: half ? half.toFixed(2).replace('.', ',') : '', subcategory: '' },
-        { categoryId: second, amountStr: rest ? rest.toFixed(2).replace('.', ',') : '', subcategory: '' },
+        { categoryId: first, amountStr: half ? formatMoneyInput(half) : '', subcategory: '' },
+        { categoryId: second, amountStr: rest ? formatMoneyInput(rest) : '', subcategory: '' },
       ]);
     }
     setUseSplits((prev) => !prev);
@@ -429,15 +447,22 @@ export function TransactionModal({
                   ? `(parcela ${editing?.installmentIndex}/${editing?.installmentTotal})`
                   : ''}
             </label>
-            <input
+            <MoneyInput
               id="tx-amount"
-              type="text"
-              inputMode="decimal"
               value={amountStr}
-              onChange={(e) => setAmountStr(e.target.value)}
+              onChange={setAmountStr}
+              currency={currency}
               placeholder="0,00"
-              className={`${inputCls} font-mono tabular-nums text-base font-semibold`}
-              required
+              inputClassName="text-base font-semibold"
+              required={
+                !(
+                  editing &&
+                  isEditingSeries &&
+                  installments !== editing.installmentTotal &&
+                  reparcelAmountMode === 'groupTotal' &&
+                  existingGroupTotal > 0
+                )
+              }
               autoFocus
             />
           </div>
@@ -706,20 +731,18 @@ export function TransactionModal({
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      aria-label={`Valor ${idx + 1}`}
+                    <MoneyInput
+                      compact
+                      ariaLabel={`Valor ${idx + 1}`}
                       value={s.amountStr}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setSplits((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, amountStr: e.target.value } : item,
-                          ),
+                          prev.map((item, i) => (i === idx ? { ...item, amountStr: val } : item)),
                         )
                       }
+                      currency={currency}
                       placeholder="0,00"
-                      className={`${inputCls} col-span-5 font-mono tabular-nums`}
+                      className="col-span-5"
                     />
                     <button
                       type="button"

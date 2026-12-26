@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Modal } from '../components/Modal';
+import { MoneyInput } from '../components/MoneyInput';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { useFinance } from '../context/FinanceContext';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
@@ -33,7 +34,7 @@ import {
   removeImportedNotification,
   toggleTransactionStatus,
 } from '../lib/financeService';
-import { formatCurrency, formatDateBR, parseMoneyInput } from '../lib/format';
+import { formatCurrency, formatDateBR, formatMoneyInput, parseMoneyInput, roundMoney } from '../lib/format';
 import {
   parseNotificationBatch,
   SAMPLE_NOTIFICATION_TEXTS,
@@ -338,7 +339,7 @@ export function NotificationsView({ onNavigate }: NotificationsViewProps) {
   const openReviewModal = (item: ImportedNotification) => {
     setReviewing(item);
     setRevType(item.parsedType);
-    setRevAmount(item.amount.toFixed(2).replace('.', ','));
+    setRevAmount(formatMoneyInput(item.amount));
     setRevDesc(item.description);
     setRevDate(item.date);
     if (item.cardId) {
@@ -382,7 +383,7 @@ export function NotificationsView({ onNavigate }: NotificationsViewProps) {
         reviewing,
         {
           parsedType: revType,
-          amount: amountNum,
+          amount: roundMoney(amountNum),
           description: revDesc.trim() || reviewing.description,
           date: revDate || reviewing.date,
           accountId: isCard ? '' : targetId,
@@ -1315,13 +1316,12 @@ export function NotificationsView({ onNavigate }: NotificationsViewProps) {
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Valor
                 </label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  required
+                <MoneyInput
                   value={revAmount}
-                  onChange={(e) => setRevAmount(e.target.value)}
-                  className={`${inputCls} font-mono tabular-nums`}
+                  onChange={setRevAmount}
+                  currency={currency}
+                  placeholder="0,00"
+                  required
                 />
               </div>
               <div>

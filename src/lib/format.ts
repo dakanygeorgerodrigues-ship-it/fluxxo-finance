@@ -96,28 +96,123 @@ export function safeId(prefix = 'id'): string {
   return `${prefix}_${ts}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
+export function getCurrencySymbol(currency: CurrencyCode = 'BRL'): string {
+  return currency === 'BRL' ? 'R$' : currency === 'USD' ? 'US$' : '€';
+}
+
+export function formatMoneyInput(
+  value: number,
+  options?: { clearOnZero?: boolean; currency?: CurrencyCode },
+): string {
+  if (!Number.isFinite(value)) return '';
+  const rounded = roundMoney(value);
+  if (rounded === 0 && options?.clearOnZero) return '';
+  const locale =
+    options?.currency === 'USD' ? 'en-US' : 'pt-BR';
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(rounded === 0 ? 0 : rounded);
+}
+
+export function sanitizeMoneyInput(raw: string, maxDecimals = 2): string {
+  // Strip currency markers, spaces, and keep only digits, comma, dot
+  let cleaned = raw
+    .replace(/[\u2212\u2013\u2014\-+]/g, '')
+    .replace(/(?:R\$|US\$|BRL|EUR|USD|€|\$)/gi, '')
+    .replace(/[^\d.,]/g, '');
+  if (!cleaned) return '';
+
+  // Allow at most one comma (decimal separator in pt-BR); keep the first one
+  const firstComma = cleaned.indexOf(',');
+  if (firstComma !== -1) {
+    const intPart = cleaned.slice(0, firstComma).replace(/,/g, '');
+    const decPart = cleaned
+      .slice(firstComma + 1)
+      .replace(/[.,]/g, '')
+      .slice(0, maxDecimals);
+    cleaned = `${intPart},${decPart}`;
+  } else {
+    // No comma: allow dots for Brazilian thousands (e.g. 1.500.000) or mobile decimal dot (e.g. 12.50)
+    const dotParts = cleaned.split('.');
+    if (dotParts.length === 2) {
+      cleaned = `${dotParts[0]}.${dotParts[1]}`;
+    } else if (dotParts.length > 2) {
+      // Keep multiple dots for thousands notation (e.g. 1.000.000), collapsing empty consecutive dots
+      cleaned = dotParts
+        .filter((part, idx) => idx === 0 || part.length > 0 || idx === dotParts.length - 1)
+        .join('.');
+    }
+  }
+  return cleaned;
+}
+
 export function parseMoneyInput(raw: string): number {
   const cleaned = raw
     .trim()
     .replace(/[\u2212\u2013\u2014]/g, '-')
-    .replace(/(?:R\$|US\$|BRL|EUR|€)/gi, '')
+    .replace(/(?:R\$|US\$|BRL|EUR|USD|€|\$)/gi, '')
     .replace(/\s/g, '');
   if (!cleaned) return NaN;
-  // Support both Brazilian "1.234,56" and standard "1,234.56"
-  if (cleaned.includes(',') && cleaned.includes('.')) {
-    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
-      return Number(cleaned.replace(/\./g, '').replace(',', '.'));
+
+  // Reject bare signs/separators or invalid characters
+  if (!/^-?[\d.,]+$/.test(cleaned)) return NaN;
+  const negative = cleaned.startsWith('-');
+  const unsigned = negative ? cleaned.slice(1) : cleaned;
+  if (!unsigned || !/\d/.test(unsigned)) return NaN;
+
+  let num: number;
+  if (unsigned.includes(',') && unsigned.includes('.')) {
+    const lastComma = unsigned.lastIndexOf(',');
+    const lastDot = unsigned.lastIndexOf('.');
+    if (lastComma > lastDot) {
+      // Brazilian format: 1.234,56
+      const intPart = unsigned.slice(0, lastComma).replace(/\./g, '');
+      const decPart = unsigned.slice(lastComma + 1);
+      if (decPart.includes(',') || decPart.includes('.') || intPart.includes(',')) return NaN;
+      num = Number(`${intPart || '0'}.${decPart}`);
+    } else {
+      // US/standard format: 1,234.56
+      const intPart = unsigned.slice(0, lastDot).replace(/,/g, '');
+      const decPart = unsigned.slice(lastDot + 1);
+      if (decPart.includes('.') || decPart.includes(',') || intPart.includes('.')) return NaN;
+      num = Number(`${intPart || '0'}.${decPart}`);
     }
-    return Number(cleaned.replace(/,/g, ''));
+  } else if (unsigned.includes(',')) {
+    const parts = unsigned.split(',');
+    if (parts.length > 2) {
+      // Only valid as English thousands without decimals (e.g. 1,234,567)
+      if (/^\d{1,3}(?:,\d{3})+$/.test(unsigned)) {
+        num = Number(unsigned.replace(/,/g, ''));
+      } else {
+        return NaN;
+      }
+    } else {
+      num = Number(`${parts[0] || '0'}.${parts[1]}`);
+    }
+  } else if (unsigned.includes('.')) {
+    const parts = unsigned.split('.');
+    if (parts.length > 2) {
+      // Valid only as Brazilian thousands without decimals (e.g. 1.500.000)
+      if (/^\d{1,3}(?:\.\d{3})+$/.test(unsigned)) {
+        num = Number(unsigned.replace(/\./g, ''));
+      } else {
+        return NaN;
+      }
+    } else if (/^\d{1,3}\.\d{3}$/.test(unsigned)) {
+      // Single dot with exactly 3 trailing digits (e.g. "1.500" -> 1500)
+      num = Number(unsigned.replace('.', ''));
+    } else {
+      // Standard decimal dot (e.g. "12.5", "1500.50", ".50")
+      num = Number(`${parts[0] || '0'}.${parts[1]}`);
+    }
+  } else {
+    num = Number(unsigned);
   }
-  if (cleaned.includes(',')) {
-    return Number(cleaned.replace(',', '.'));
-  }
-  // Brazilian thousands without decimals (e.g. "1.500" or "-12.000")
-  if (/^-?\d{1,3}(?:\.\d{3})+$/.test(cleaned)) {
-    return Number(cleaned.replace(/\./g, ''));
-  }
-  return Number(cleaned);
+
+  if (!Number.isFinite(num)) return NaN;
+  const signed = negative ? -num : num;
+  return signed === 0 ? 0 : signed;
 }
 
 export function formatCompactAxisValue(v: number): string {

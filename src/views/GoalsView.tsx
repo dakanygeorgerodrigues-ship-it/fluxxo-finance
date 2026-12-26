@@ -2,11 +2,18 @@ import { Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { IconGlyph } from '../components/IconGlyph';
 import { Modal } from '../components/Modal';
+import { MoneyInput } from '../components/MoneyInput';
 import { useFinance } from '../context/FinanceContext';
 import { AVAILABLE_ICON_NAMES, COLOR_PALETTE } from '../lib/defaults';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
 import { addGoalDeposit, removeGoal, saveGoal } from '../lib/financeService';
-import { formatCurrency, formatDateBR, parseMoneyInput, roundMoney } from '../lib/format';
+import {
+  formatCurrency,
+  formatDateBR,
+  formatMoneyInput,
+  parseMoneyInput,
+  roundMoney,
+} from '../lib/format';
 import type { Goal } from '../types/finance';
 
 export function GoalsView() {
@@ -15,12 +22,13 @@ export function GoalsView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [depositGoal, setDepositGoal] = useState<Goal | null>(null);
   const [depositStr, setDepositStr] = useState('');
+  const [depositSign, setDepositSign] = useState<1 | -1>(1);
   const [depositError, setDepositError] = useState('');
 
   const [editing, setEditing] = useState<Goal | null>(null);
   const [name, setName] = useState('');
   const [targetStr, setTargetStr] = useState('');
-  const [currentStr, setCurrentStr] = useState('0,00');
+  const [currentStr, setCurrentStr] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [color, setColor] = useState(COLOR_PALETTE[0]);
   const [icon, setIcon] = useState('piggy-bank');
@@ -32,7 +40,7 @@ export function GoalsView() {
     setEditing(null);
     setName('');
     setTargetStr('');
-    setCurrentStr('0,00');
+    setCurrentStr('');
     setTargetDate('');
     setColor(COLOR_PALETTE[0]);
     setIcon('piggy-bank');
@@ -44,8 +52,8 @@ export function GoalsView() {
   const openEdit = (g: Goal) => {
     setEditing(g);
     setName(g.name);
-    setTargetStr(g.targetAmount.toFixed(2).replace('.', ','));
-    setCurrentStr(g.currentAmount.toFixed(2).replace('.', ','));
+    setTargetStr(formatMoneyInput(g.targetAmount));
+    setCurrentStr(formatMoneyInput(g.currentAmount, { clearOnZero: true }));
     setTargetDate(g.targetDate);
     setColor(g.color);
     setIcon(g.icon);
@@ -58,7 +66,7 @@ export function GoalsView() {
     e.preventDefault();
     if (!user) return;
     const target = parseMoneyInput(targetStr);
-    const current = parseMoneyInput(currentStr);
+    const current = currentStr.trim() === '' ? 0 : parseMoneyInput(currentStr);
     if (!name.trim()) {
       setError('Informe o nome da meta.');
       return;
@@ -77,8 +85,8 @@ export function GoalsView() {
         user.uid,
         {
           name: name.trim(),
-          targetAmount: target,
-          currentAmount: current,
+          targetAmount: roundMoney(target),
+          currentAmount: roundMoney(current),
           targetDate,
           color,
           icon,
@@ -99,17 +107,19 @@ export function GoalsView() {
     e.preventDefault();
     setDepositError('');
     if (!user || !depositGoal) return;
-    const amount = parseMoneyInput(depositStr);
-    if (!Number.isFinite(amount) || amount === 0) {
+    const parsed = parseMoneyInput(depositStr);
+    if (!Number.isFinite(parsed) || parsed === 0) {
       setDepositError('Informe um valor diferente de zero.');
       return;
     }
+    const amount = roundMoney(Math.abs(parsed)) * depositSign;
     setSaving(true);
     try {
       await addGoalDeposit(user.uid, depositGoal, amount);
       notify(amount > 0 ? 'Aporte registrado na meta.' : 'Resgate registrado na meta.');
       setDepositGoal(null);
       setDepositStr('');
+      setDepositSign(1);
     } catch (err) {
       setDepositError(formatUserFriendlyFirestoreError(err));
     } finally {
@@ -263,6 +273,7 @@ export function GoalsView() {
                     onClick={() => {
                       setDepositGoal(g);
                       setDepositStr('');
+                      setDepositSign(1);
                       setDepositError('');
                     }}
                     className="w-full py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-950 rounded-lg transition-colors cursor-pointer"
@@ -303,28 +314,26 @@ export function GoalsView() {
               <label htmlFor="goal-target" className={labelCls}>
                 Valor objetivo
               </label>
-              <input
+              <MoneyInput
                 id="goal-target"
-                type="text"
-                inputMode="decimal"
                 value={targetStr}
-                onChange={(e) => setTargetStr(e.target.value)}
+                onChange={setTargetStr}
+                currency={currency}
                 placeholder="10.000,00"
-                className={`${inputCls} font-mono tabular-nums`}
                 required
               />
             </div>
             <div>
               <label htmlFor="goal-current" className={labelCls}>
-                Valor já guardado
+                Valor já guardado (opcional)
               </label>
-              <input
+              <MoneyInput
                 id="goal-current"
-                type="text"
-                inputMode="decimal"
                 value={currentStr}
-                onChange={(e) => setCurrentStr(e.target.value)}
-                className={`${inputCls} font-mono tabular-nums`}
+                onChange={setCurrentStr}
+                currency={currency}
+                placeholder="0,00"
+                clearOnZero
               />
             </div>
           </div>
@@ -417,17 +426,45 @@ export function GoalsView() {
       >
         <form onSubmit={handleDeposit} className="space-y-4">
           <div>
-            <label htmlFor="dep-amt" className={labelCls}>
-              Valor do aporte (use negativo para resgate)
-            </label>
-            <input
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label htmlFor="dep-amt" className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Valor
+              </label>
+              <div className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-md text-[11px] font-medium">
+                <button
+                  type="button"
+                  onClick={() => setDepositSign(1)}
+                  className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                    depositSign === 1
+                      ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  + Aporte
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDepositSign(-1)}
+                  className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                    depositSign === -1
+                      ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  − Resgate
+                </button>
+              </div>
+            </div>
+            <MoneyInput
               id="dep-amt"
-              type="text"
-              inputMode="decimal"
               value={depositStr}
-              onChange={(e) => setDepositStr(e.target.value)}
+              onChange={setDepositStr}
+              currency={currency}
               placeholder="500,00"
-              className={`${inputCls} font-mono tabular-nums text-lg font-semibold`}
+              allowNegative
+              sign={depositSign}
+              onSignChange={setDepositSign}
+              inputClassName="text-lg font-semibold"
               required
               autoFocus
             />

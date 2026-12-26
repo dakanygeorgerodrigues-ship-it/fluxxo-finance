@@ -1,11 +1,18 @@
 import { ArrowRightLeft, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Modal } from '../components/Modal';
+import { MoneyInput } from '../components/MoneyInput';
 import { useFinance } from '../context/FinanceContext';
 import { ACCOUNT_TYPE_LABELS, COLOR_PALETTE } from '../lib/defaults';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
 import { removeAccount, saveAccount } from '../lib/financeService';
-import { formatCurrency, parseMoneyInput } from '../lib/format';
+import {
+  formatCurrency,
+  formatMoneyInput,
+  getCurrencySymbol,
+  parseMoneyInput,
+  roundMoney,
+} from '../lib/format';
 import type { Account, AccountType, TransactionType } from '../types/finance';
 
 interface AccountsViewProps {
@@ -36,7 +43,7 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const currencySymbol = currency === 'BRL' ? 'R$' : currency === 'USD' ? 'US$' : '€';
+  const currencySymbol = getCurrencySymbol(currency);
 
   const openCreate = () => {
     setEditing(null);
@@ -58,28 +65,12 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
     setInstitution(acc.institution);
     setInitialBalanceSign(acc.initialBalance < 0 ? -1 : 1);
     setInitialBalanceStr(
-      acc.initialBalance === 0 ? '' : Math.abs(acc.initialBalance).toFixed(2).replace('.', ','),
+      formatMoneyInput(Math.abs(acc.initialBalance), { clearOnZero: true }),
     );
     setColor(acc.color);
     setIncludeInTotal(acc.includeInTotal);
     setError('');
     setModalOpen(true);
-  };
-
-  const handleBalanceChange = (raw: string) => {
-    const trimmed = raw.trim();
-    if (/^[\u2212\u2013\u2014-]/.test(trimmed)) {
-      setInitialBalanceSign(-1);
-      setInitialBalanceStr(raw.replace(/^[\s\u2212\u2013\u2014-]+/, ''));
-      return;
-    }
-    if (/^\+/.test(trimmed)) {
-      setInitialBalanceSign(1);
-      setInitialBalanceStr(raw.replace(/^\s*\++/, ''));
-      return;
-    }
-    // Keep only digits, separators, spaces and currency prefix for easy typing/pasting
-    setInitialBalanceStr(raw.replace(/[^\d.,\s]/g, ''));
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -96,7 +87,7 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
         setError('Informe um saldo inicial válido (ex.: 1.500,00).');
         return;
       }
-      bal = Math.abs(parsed) * initialBalanceSign;
+      bal = roundMoney(Math.abs(parsed)) * initialBalanceSign;
       if (bal === 0) bal = 0;
     }
     setSaving(true);
@@ -365,28 +356,18 @@ export function AccountsView({ onNewTransaction }: AccountsViewProps) {
                 </button>
               </div>
             </div>
-            <div className="relative">
-              <span
-                className={`absolute left-3 top-1/2 -translate-y-1/2 text-sm font-mono font-semibold pointer-events-none ${
-                  initialBalanceSign === -1
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {initialBalanceSign === -1 ? `−${currencySymbol}` : currencySymbol}
-              </span>
-              <input
-                id="acc-bal"
-                type="text"
-                inputMode="decimal"
-                value={initialBalanceStr}
-                onChange={(e) => handleBalanceChange(e.target.value)}
-                placeholder="0,00"
-                className={`${inputCls} font-mono tabular-nums font-semibold ${
-                  initialBalanceSign === -1 ? 'pl-14 text-rose-700 dark:text-rose-400' : 'pl-11'
-                }`}
-              />
-            </div>
+            <MoneyInput
+              id="acc-bal"
+              value={initialBalanceStr}
+              onChange={setInitialBalanceStr}
+              currency={currency}
+              placeholder="0,00"
+              clearOnZero
+              allowNegative
+              sign={initialBalanceSign}
+              onSignChange={setInitialBalanceSign}
+              inputClassName="font-semibold"
+            />
             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
               Deixe em branco para começar com {currencySymbol} 0,00.
             </p>

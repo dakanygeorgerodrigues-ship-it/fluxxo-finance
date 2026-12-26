@@ -8,6 +8,7 @@ import { removeBudget, saveBudget } from '../lib/financeService';
 import {
   computeBudgetProgress,
   formatCurrency,
+  formatMoneyInput,
   formatMonthLabel,
   getCurrentMonthKey,
   getDaysInMonth,
@@ -15,6 +16,7 @@ import {
   roundMoney,
   shiftMonth,
 } from '../lib/format';
+import { MoneyInput } from '../components/MoneyInput';
 import type { Budget } from '../types/finance';
 
 export function BudgetsView() {
@@ -99,7 +101,7 @@ export function BudgetsView() {
   const openEdit = (b: Budget) => {
     setEditing(b);
     setCategoryId(b.categoryId);
-    setLimitStr(b.limitAmount.toFixed(2).replace('.', ','));
+    setLimitStr(formatMoneyInput(b.limitAmount));
     setAlertPercent(b.alertPercent);
     setError('');
     setModalOpen(true);
@@ -128,7 +130,7 @@ export function BudgetsView() {
     try {
       await saveBudget(
         user.uid,
-        { categoryId, month: selectedMonth, limitAmount: lim, alertPercent },
+        { categoryId, month: selectedMonth, limitAmount: roundMoney(lim), alertPercent },
         editing?.id,
       );
       notify(editing ? 'Orçamento atualizado.' : 'Orçamento definido.');
@@ -370,14 +372,12 @@ export function BudgetsView() {
               <label htmlFor="bud-limit" className={labelCls}>
                 Limite mensal
               </label>
-              <input
+              <MoneyInput
                 id="bud-limit"
-                type="text"
-                inputMode="decimal"
                 value={limitStr}
-                onChange={(e) => setLimitStr(e.target.value)}
+                onChange={setLimitStr}
+                currency={currency}
                 placeholder="0,00"
-                className={`${inputCls} font-mono tabular-nums`}
                 required
               />
             </div>

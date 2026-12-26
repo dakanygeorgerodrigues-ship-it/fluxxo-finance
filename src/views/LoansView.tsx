@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Modal } from '../components/Modal';
+import { MoneyInput } from '../components/MoneyInput';
 import { useFinance } from '../context/FinanceContext';
 import { COLOR_PALETTE } from '../lib/defaults';
 import { formatUserFriendlyFirestoreError } from '../lib/firebase';
@@ -22,9 +23,11 @@ import {
   addMonthsToDate,
   formatCurrency,
   formatDateBR,
+  formatMoneyInput,
   getTodayISO,
   parseMoneyInput,
   roundMoney,
+  sanitizeMoneyInput,
 } from '../lib/format';
 import type { Loan, LoanDirection } from '../types/finance';
 
@@ -55,7 +58,7 @@ export function LoansView() {
   const [direction, setDirection] = useState<LoanDirection>('taken');
   const [institution, setInstitution] = useState('');
   const [principalStr, setPrincipalStr] = useState('');
-  const [rateStr, setRateStr] = useState('0');
+  const [rateStr, setRateStr] = useState('');
   const [totalInstallments, setTotalInstallments] = useState(12);
   const [paidInstallments, setPaidInstallments] = useState(0);
   const [installmentStr, setInstallmentStr] = useState('');
@@ -94,10 +97,12 @@ export function LoansView() {
   useEffect(() => {
     if (!modalOpen || !autoCalc) return;
     const p = parseMoneyInput(principalStr);
-    const r = parseMoneyInput(rateStr);
+    const r = rateStr.trim() === '' ? 0 : parseMoneyInput(rateStr);
     if (Number.isFinite(p) && p > 0 && totalInstallments > 0) {
       const calc = computePriceInstallment(p, Number.isFinite(r) && r > 0 ? r : 0, totalInstallments);
-      setInstallmentStr(calc > 0 ? calc.toFixed(2).replace('.', ',') : '');
+      setInstallmentStr(calc > 0 ? formatMoneyInput(calc) : '');
+    } else {
+      setInstallmentStr('');
     }
   }, [modalOpen, autoCalc, principalStr, rateStr, totalInstallments]);
 
@@ -150,7 +155,7 @@ export function LoansView() {
     setDirection('taken');
     setInstitution('');
     setPrincipalStr('');
-    setRateStr('0');
+    setRateStr('');
     setTotalInstallments(12);
     setPaidInstallments(0);
     setInstallmentStr('');
@@ -168,11 +173,13 @@ export function LoansView() {
     setName(loan.name);
     setDirection(loan.direction);
     setInstitution(loan.institution);
-    setPrincipalStr(loan.principalAmount.toFixed(2).replace('.', ','));
-    setRateStr(String(loan.monthlyInterestRate).replace('.', ','));
+    setPrincipalStr(formatMoneyInput(loan.principalAmount));
+    setRateStr(
+      loan.monthlyInterestRate > 0 ? String(loan.monthlyInterestRate).replace('.', ',') : '',
+    );
     setTotalInstallments(loan.totalInstallments);
     setPaidInstallments(loan.paidInstallments);
-    setInstallmentStr(loan.installmentAmount.toFixed(2).replace('.', ','));
+    setInstallmentStr(formatMoneyInput(loan.installmentAmount));
     setAutoCalc(false);
     setFirstDueDate(loan.firstDueDate);
     setDefaultAccountId(loan.defaultAccountId);
@@ -188,7 +195,7 @@ export function LoansView() {
         ? loan.defaultAccountId
         : activeAccounts[0]?.id || '',
     );
-    setPayAmountStr(loan.installmentAmount.toFixed(2).replace('.', ','));
+    setPayAmountStr(formatMoneyInput(loan.installmentAmount));
     setPayDate(getTodayISO());
     setRecordInLedger(activeAccounts.length > 0);
     setPayError('');
@@ -201,7 +208,7 @@ export function LoansView() {
     setError('');
 
     const principal = parseMoneyInput(principalStr);
-    const rate = parseMoneyInput(rateStr);
+    const rate = rateStr.trim() === '' ? 0 : parseMoneyInput(rateStr);
     const instAmount = parseMoneyInput(installmentStr);
 
     if (!name.trim()) {
@@ -210,6 +217,10 @@ export function LoansView() {
     }
     if (!Number.isFinite(principal) || principal <= 0) {
       setError('Informe um valor principal válido.');
+      return;
+    }
+    if (!Number.isFinite(rate) || rate < 0) {
+      setError('Informe uma taxa de juros válida.');
       return;
     }
     if (!Number.isFinite(instAmount) || instAmount <= 0) {
@@ -229,9 +240,9 @@ export function LoansView() {
           name: name.trim(),
           direction,
           institution: institution.trim(),
-          principalAmount: principal,
+          principalAmount: roundMoney(principal),
           monthlyInterestRate: Number.isFinite(rate) && rate >= 0 ? rate : 0,
-          installmentAmount: instAmount,
+          installmentAmount: roundMoney(instAmount),
           totalInstallments: Math.max(1, Math.min(480, Math.round(totalInstallments))),
           paidInstallments: Math.max(0, Math.min(totalInstallments, Math.round(paidInstallments))),
           firstDueDate,
@@ -278,7 +289,7 @@ export function LoansView() {
         user.uid,
         activeLoan,
         payAccountId,
-        amt,
+        roundMoney(amt),
         payDate,
         activeLoan.paidInstallments + 1,
         recordInLedger && Boolean(payAccountId),
@@ -747,14 +758,12 @@ export function LoansView() {
               <label htmlFor="loan-principal" className={labelCls}>
                 Valor principal
               </label>
-              <input
+              <MoneyInput
                 id="loan-principal"
-                type="text"
-                inputMode="decimal"
                 value={principalStr}
-                onChange={(e) => setPrincipalStr(e.target.value)}
+                onChange={setPrincipalStr}
+                currency={currency}
                 placeholder="10.000,00"
-                className={`${inputCls} font-mono tabular-nums`}
                 required
               />
             </div>
@@ -762,15 +771,35 @@ export function LoansView() {
               <label htmlFor="loan-rate" className={labelCls}>
                 Juros (% a.m.)
               </label>
-              <input
-                id="loan-rate"
-                type="text"
-                inputMode="decimal"
-                value={rateStr}
-                onChange={(e) => setRateStr(e.target.value)}
-                placeholder="0,00"
-                className={`${inputCls} font-mono tabular-nums`}
-              />
+              <div className="relative">
+                <input
+                  id="loan-rate"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={rateStr}
+                  onChange={(e) => setRateStr(sanitizeMoneyInput(e.target.value, 4))}
+                  onBlur={() => {
+                    if (!rateStr.trim()) return;
+                    const parsed = parseMoneyInput(rateStr);
+                    if (!Number.isFinite(parsed) || parsed <= 0) {
+                      setRateStr('');
+                      return;
+                    }
+                    setRateStr(
+                      parsed.toFixed(4).replace(/\.?0+$/, '').replace('.', ','),
+                    );
+                  }}
+                  placeholder="0,00"
+                  className={`${inputCls} pr-8 font-mono tabular-nums`}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-slate-400 pointer-events-none select-none"
+                >
+                  %
+                </span>
+              </div>
             </div>
             <div>
               <label htmlFor="loan-total-inst" className={labelCls}>
@@ -809,17 +838,16 @@ export function LoansView() {
                   Calcular automático
                 </label>
               </div>
-              <input
+              <MoneyInput
                 id="loan-inst-amt"
-                type="text"
-                inputMode="decimal"
                 value={installmentStr}
-                onChange={(e) => {
+                onChange={(val) => {
                   setAutoCalc(false);
-                  setInstallmentStr(e.target.value);
+                  setInstallmentStr(val);
                 }}
+                currency={currency}
                 placeholder="0,00"
-                className={`${inputCls} font-mono tabular-nums font-semibold`}
+                inputClassName="font-semibold"
                 required
               />
             </div>
@@ -951,13 +979,13 @@ export function LoansView() {
               <label htmlFor="lp-amt" className={labelCls}>
                 Valor pago / recebido
               </label>
-              <input
+              <MoneyInput
                 id="lp-amt"
-                type="text"
-                inputMode="decimal"
                 value={payAmountStr}
-                onChange={(e) => setPayAmountStr(e.target.value)}
-                className={`${inputCls} font-mono tabular-nums font-semibold`}
+                onChange={setPayAmountStr}
+                currency={currency}
+                placeholder="0,00"
+                inputClassName="font-semibold"
                 required
               />
             </div>
