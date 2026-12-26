@@ -117,7 +117,12 @@ export function LoginView() {
           </div>
 
           {signInError && (
-            <p className="mt-4 text-sm text-rose-700 dark:text-rose-400">{signInError}</p>
+            <div
+              role="alert"
+              className="mt-4 p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/70 text-xs sm:text-sm text-rose-800 dark:text-rose-200 leading-relaxed break-words max-w-xl"
+            >
+              {signInError}
+            </div>
           )}
         </div>
 

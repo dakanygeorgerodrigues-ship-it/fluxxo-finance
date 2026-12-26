@@ -89,6 +89,64 @@ export function formatUserFriendlyFirestoreError(error: unknown): string {
   return 'Ocorreu um erro ao sincronizar os dados. Tente novamente.';
 }
 
+export function formatAuthErrorMessage(error: unknown): string | null {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  const msg = error instanceof Error ? error.message : String(error);
+  const identifier = code || msg;
+
+  // User intentionally closed the popup or triggered a second click
+  if (
+    identifier.includes('popup-closed-by-user') ||
+    identifier.includes('cancelled-popup-request')
+  ) {
+    return null;
+  }
+
+  if (identifier.includes('popup-blocked')) {
+    return 'O navegador bloqueou a janela de login do Google. Permita pop-ups para este site na barra de endereço e tente novamente. (auth/popup-blocked)';
+  }
+
+  if (identifier.includes('unauthorized-domain')) {
+    const host =
+      typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : 'este domínio';
+    return `O domínio "${host}" não está autorizado no Firebase Authentication. Adicione-o em Authentication → Settings → Authorized domains no console do Firebase. (auth/unauthorized-domain)`;
+  }
+
+  if (identifier.includes('operation-not-allowed')) {
+    return 'O login com Google não está ativado neste projeto Firebase. Ative o provedor Google em Authentication → Sign-in method. (auth/operation-not-allowed)';
+  }
+
+  if (identifier.includes('network-request-failed')) {
+    return 'Falha de conexão ao acessar o login do Google. Verifique sua internet ou se algum bloqueador/extensão está impedindo o acesso. (auth/network-request-failed)';
+  }
+
+  if (
+    identifier.includes('web-storage-unsupported') ||
+    identifier.includes('missing-or-invalid-nonce')
+  ) {
+    return `O navegador bloqueou cookies ou armazenamento necessários para o login com Google. Permita cookies de terceiros ou tente em outro navegador. (${code || 'storage'})`;
+  }
+
+  if (identifier.includes('user-disabled')) {
+    return 'Esta conta Google está desativada neste projeto. (auth/user-disabled)';
+  }
+
+  if (identifier.includes('internal-error')) {
+    return 'Erro interno ao abrir o login com Google. Libere pop-ups e cookies de terceiros neste site e tente novamente. (auth/internal-error)';
+  }
+
+  if (identifier.includes('invalid-api-key') || identifier.includes('app-deleted')) {
+    return `Configuração do Firebase inválida ou desatualizada. (${code || 'config'})`;
+  }
+
+  return `Não foi possível entrar com o Google (${code || 'erro desconhecido'}). Verifique se pop-ups e cookies estão liberados e tente novamente.`;
+}
+
 async function testConnection(): Promise<void> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));

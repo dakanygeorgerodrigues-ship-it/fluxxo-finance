@@ -17,6 +17,7 @@ import {
 import {
   auth,
   db,
+  formatAuthErrorMessage,
   formatUserFriendlyFirestoreError,
   googleProvider,
   handleFirestoreError,
@@ -201,6 +202,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         return;
       }
       setDataLoading(true);
+      setSignInError(null);
       try {
         const loadedProfile = await ensureUserProfile(
           nextUser.uid,
@@ -322,11 +324,11 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('popup-closed-by-user')) {
-        return;
+      console.error('Google Sign-In Error:', error);
+      const friendly = formatAuthErrorMessage(error);
+      if (friendly) {
+        setSignInError(friendly);
       }
-      setSignInError('Não foi possível entrar com o Google. Verifique pop-ups e tente novamente.');
     }
   }, []);
 
