@@ -108,7 +108,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
       onClose={onClose}
       title="Conta e configurações"
       subtitle={user?.email || 'Conta Google conectada'}
-      maxWidthClass="max-w-lg"
+      maxWidthClass="max-w-2xl"
     >
       <div className="space-y-6">
         {/* Profile section */}

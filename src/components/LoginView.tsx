@@ -1,7 +1,6 @@
 import { ArrowRight, CalendarDays, CreditCard, PieChart, ShieldCheck, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
-import { ThemePickerButton } from './ThemePicker';
 
 const FLUXO_LOGO_PATH = '/assets/aistudio/image_e68c1e6d.png';
 
@@ -34,12 +33,9 @@ export function LoginView() {
               Fluxxo
             </span>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              Controle suas finanças
-            </span>
-            <ThemePickerButton placement="bottom-right" label="Temas" />
-          </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            Controle suas finanças
+          </span>
         </div>
 
         <div className="max-w-xl my-12">

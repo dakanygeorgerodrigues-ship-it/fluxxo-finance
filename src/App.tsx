@@ -16,11 +16,9 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   Plus,
   Send,
   Settings,
-  Sun,
   Tags,
   Target,
   Wallet,
@@ -30,7 +28,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginView } from './components/LoginView';
 import { SettingsModal } from './components/SettingsModal';
-import { ThemePickerButton } from './components/ThemePicker';
 import { TransactionModal } from './components/TransactionModal';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { formatUserFriendlyFirestoreError } from './lib/firebase';
@@ -425,8 +422,6 @@ function DashboardShell() {
     setSelectedMonth,
     currency,
     setCurrency,
-    theme,
-    toggleTheme,
     hideBalances,
     toggleHideBalances,
     notificationBadgeCount,
@@ -606,16 +601,6 @@ function DashboardShell() {
                 className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {hideBalances ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-              </button>
-              <ThemePickerButton placement="top-right" />
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
-                title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
-                className="p-2 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
             </div>
           </div>

@@ -1,4 +1,14 @@
-export type ColorThemeId = 'emerald' | 'aurora' | 'sunset' | 'ocean' | 'graphite' | 'mint';
+export type ColorThemeId =
+  | 'emerald'
+  | 'aurora'
+  | 'sunset'
+  | 'ocean'
+  | 'graphite'
+  | 'mint'
+  | 'cerejeira'
+  | 'cyber'
+  | 'arctic'
+  | 'copper';
 
 export interface ColorThemeDefinition {
   id: ColorThemeId;
@@ -11,6 +21,7 @@ export interface ColorThemeDefinition {
   lightBg: string;
   accent: string;
   btnText: string;
+  isNew?: boolean;
 }
 
 export const COLOR_THEME_STORAGE_KEY = 'fluxxo_color_theme';
@@ -89,6 +100,58 @@ export const COLOR_THEMES: ColorThemeDefinition[] = [
     accent: '#818CF8',
     btnText: '#0B1020',
   },
+  {
+    id: 'cerejeira',
+    name: 'Cerejeira Noturna',
+    tagline: 'Elegante e vibrante',
+    gradient: ['#F43F5E', '#FB7185', '#C084FC'],
+    darkBg: '#13070D',
+    darkCard: '#210E17',
+    darkBorder: '#3D1B2B',
+    lightBg: '#FDF3F6',
+    accent: '#FB7185',
+    btnText: '#FFFFFF',
+    isNew: true,
+  },
+  {
+    id: 'cyber',
+    name: 'Ciber Lima',
+    tagline: 'Alta energia e precisão',
+    gradient: ['#84CC16', '#10B981', '#06B6D4'],
+    darkBg: '#070E09',
+    darkCard: '#0F1C13',
+    darkBorder: '#1E3726',
+    lightBg: '#F3F9F4',
+    accent: '#A3E635',
+    btnText: '#071405',
+    isNew: true,
+  },
+  {
+    id: 'arctic',
+    name: 'Gelo Nórdico',
+    tagline: 'Minimalista e glacial',
+    gradient: ['#94A3B8', '#38BDF8', '#E2E8F0'],
+    darkBg: '#070B11',
+    darkCard: '#101722',
+    darkBorder: '#212E42',
+    lightBg: '#F3F6FA',
+    accent: '#7DD3FC',
+    btnText: '#08111E',
+    isNew: true,
+  },
+  {
+    id: 'copper',
+    name: 'Cobre & Café',
+    tagline: 'Aconchegante e sóbrio',
+    gradient: ['#D97706', '#B45309', '#FDBA74'],
+    darkBg: '#100B08',
+    darkCard: '#1B130F',
+    darkBorder: '#33251D',
+    lightBg: '#FAF5F0',
+    accent: '#F59E0B',
+    btnText: '#170C03',
+    isNew: true,
+  },
 ];
 
 export function isValidColorThemeId(value: string | null | undefined): value is ColorThemeId {
@@ -120,6 +183,7 @@ export function applyColorTheme(id: ColorThemeId, mode: 'light' | 'dark'): void 
   const def = getColorTheme(id);
   const root = document.documentElement;
   root.setAttribute('data-color-theme', def.id);
+  root.style.colorScheme = mode;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
     metaTheme.setAttribute('content', mode === 'dark' ? def.darkBg : def.lightBg);
