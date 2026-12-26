@@ -1,0 +1,289 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Configurações privadas e preferências do usuário autenticado.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "birthDate": { "type": "string", "minLength": 0, "maxLength": 10, "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$" },
+        "currency": { "type": "string", "enum": ["BRL", "USD", "EUR"] },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "hideBalances": { "type": "boolean" },
+        "seededDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "currency", "theme", "hideBalances", "seededDemo", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Conta bancária, carteira física, poupança ou conta de investimento.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "type": { "type": "string", "enum": ["checking", "savings", "cash", "investment", "digital"] },
+        "institution": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "initialBalance": { "type": "number" },
+        "color": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "includeInTotal": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "type", "institution", "initialBalance", "color", "includeInTotal", "archived", "createdAt", "updatedAt"]
+    },
+    "CreditCard": {
+      "title": "CreditCard",
+      "description": "Cartão de crédito com limite e ciclo de fechamento/vencimento.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "brand": { "type": "string", "enum": ["visa", "mastercard", "elo", "amex", "hipercard", "other"] },
+        "lastFour": { "type": "string", "minLength": 0, "maxLength": 4, "pattern": "^[0-9]{0,4}$" },
+        "limitAmount": { "type": "number" },
+        "closingDay": { "type": "number" },
+        "dueDay": { "type": "number" },
+        "defaultAccountId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "color": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "brand", "lastFour", "limitAmount", "closingDay", "dueDay", "defaultAccountId", "color", "archived", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Categoria de receita ou despesa com subcategorias.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "kind": { "type": "string", "enum": ["expense", "income"] },
+        "color": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subcategories": { "type": "array" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "kind", "color", "icon", "subcategories", "archived", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Lançamento financeiro (receita, despesa, transferência, parcelamento ou compra em cartão).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["income", "expense", "transfer"] },
+        "status": { "type": "string", "enum": ["paid", "pending"] },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "invoiceMonth": { "type": "string", "minLength": 0, "maxLength": 7, "pattern": "^([0-9]{4}-[0-9]{2})?$" },
+        "accountId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "toAccountId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "cardId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "categoryId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "subcategory": { "type": "string", "minLength": 0, "maxLength": 48 },
+        "splits": { "type": "array" },
+        "tags": { "type": "array" },
+        "recurrence": { "type": "string", "enum": ["none", "weekly", "monthly", "yearly"] },
+        "installmentGroupId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "installmentIndex": { "type": "number" },
+        "installmentTotal": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "attachmentUrl": { "type": "string", "minLength": 0, "maxLength": 400, "pattern": "^(https?://.*)?$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "description", "amount", "type", "status", "date", "invoiceMonth",
+        "accountId", "toAccountId", "cardId", "categoryId", "subcategory",
+        "splits", "tags", "recurrence", "installmentGroupId",
+        "installmentIndex", "installmentTotal", "notes", "attachmentUrl",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Orçamento mensal por categoria com alerta de consumo.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "month": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "limitAmount": { "type": "number" },
+        "alertPercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "categoryId", "month", "limitAmount", "alertPercent", "createdAt", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Meta financeira ou objetivo de economia.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "targetDate": { "type": "string", "minLength": 0, "maxLength": 10, "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$" },
+        "color": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "targetAmount", "currentAmount", "targetDate", "color", "icon", "notes", "createdAt", "updatedAt"]
+    },
+    "InvoicePayment": {
+      "title": "InvoicePayment",
+      "description": "Registro de pagamento de uma fatura mensal de cartão de crédito.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cardId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "month": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "paidDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "transactionId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "cardId", "month", "accountId", "amount", "paidDate", "transactionId", "createdAt", "updatedAt"]
+    },
+    "Loan": {
+      "title": "Loan",
+      "description": "Empréstimo ou financiamento contratado ou concedido com controle de parcelas.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "direction": { "type": "string", "enum": ["taken", "given"] },
+        "institution": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "principalAmount": { "type": "number" },
+        "monthlyInterestRate": { "type": "number" },
+        "installmentAmount": { "type": "number" },
+        "totalInstallments": { "type": "number" },
+        "paidInstallments": { "type": "number" },
+        "firstDueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "defaultAccountId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "color": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "name", "direction", "institution", "principalAmount",
+        "monthlyInterestRate", "installmentAmount", "totalInstallments",
+        "paidInstallments", "firstDueDate", "defaultAccountId", "color",
+        "notes", "archived", "createdAt", "updatedAt"
+      ]
+    },
+    "AutomationSettings": {
+      "title": "AutomationSettings",
+      "description": "Preferências sincronizadas de alertas de vencimento e importação automática de notificações.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dueAlertsEnabled": { "type": "boolean" },
+        "daysBeforeDue": { "type": "number" },
+        "alertExpenses": { "type": "boolean" },
+        "alertIncome": { "type": "boolean" },
+        "alertCards": { "type": "boolean" },
+        "alertLoans": { "type": "boolean" },
+        "autoImportEnabled": { "type": "boolean" },
+        "defaultImportStatus": { "type": "string", "enum": ["paid", "pending"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "dueAlertsEnabled", "daysBeforeDue", "alertExpenses", "alertIncome",
+        "alertCards", "alertLoans", "autoImportEnabled", "defaultImportStatus",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ImportedNotification": {
+      "title": "ImportedNotification",
+      "description": "Histórico e fila de notificações bancárias lidas/compartilhadas para importação de lançamentos.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rawText": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "sourceApp": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "fingerprint": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parsedType": { "type": "string", "enum": ["income", "expense", "transfer"] },
+        "amount": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "accountId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "toAccountId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "cardId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "categoryId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "status": { "type": "string", "enum": ["pending", "imported", "auto_imported", "ignored"] },
+        "transactionId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "rawText", "sourceApp", "fingerprint", "parsedType", "amount",
+        "description", "date", "accountId", "toAccountId", "cardId", "categoryId",
+        "status", "transactionId", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil privado do usuário (contém email/PII, leitura restrita ao próprio dono)."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Contas bancárias e carteiras do usuário."
+    },
+    "/users/{userId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/CreditCard" },
+      "description": "Cartões de crédito do usuário."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Categorias e subcategorias personalizadas do usuário."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Lançamentos financeiros do usuário."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "Orçamentos mensais por categoria."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "Metas de economia e objetivos."
+    },
+    "/users/{userId}/invoicePayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/InvoicePayment" },
+      "description": "Histórico de faturas pagas dos cartões de crédito."
+    },
+    "/users/{userId}/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/Loan" },
+      "description": "Empréstimos e financiamentos (contratados ou concedidos) do usuário."
+    },
+    "/users/{userId}/automation/{settingId}": {
+      "schema": { "$ref": "#/entities/AutomationSettings" },
+      "description": "Preferências de notificações de vencimento e importação automática."
+    },
+    "/users/{userId}/importedNotifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/ImportedNotification" },
+      "description": "Notificações bancárias importadas ou pendentes de revisão."
+    }
+  }
+}

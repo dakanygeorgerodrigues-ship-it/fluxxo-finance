@@ -1,0 +1,6 @@
+{
+  "name": "Rumo",
+  "description": "Gerenciador financeiro pessoal completo com controle de contas, lançamentos fixos e parcelados, cartões de crédito, faturas, orçamentos, metas e relatórios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
